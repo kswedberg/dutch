@@ -13,6 +13,7 @@
             id="totalCards"
             type="number"
             min="2"
+            autocomplete="off"
             :max="maxCardsPerPlayer"
             :placeholder="`2-${maxCardsPerPlayer}`"
           >
@@ -25,6 +26,7 @@
             class="w-50 block  invalid:border-red-500 invalid:shadow invalid:shadow-red-500"
             id="faceUpCards"
             type="number"
+            autocomplete="off"
             placeholder="<= total cards"
           >
         </div>
@@ -51,6 +53,7 @@
             id="playerName"
             type="text"
             placeholder="Enter your name"
+            autocomplete="name"
           >
         </div>
         <div class="pt-3">
