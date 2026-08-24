@@ -1,0 +1,37 @@
+:root {
+  color-scheme: light dark;
+
+  --focus: #0096bfab;
+  --button: var(--color-sky-700);
+  --button-hover: var(--color-sky-800);
+  --animation-duration: 0.15s;
+  --form-placeholder: #949599;
+  --form-text: #000003;
+  --field-padding: 0.625rem;
+  --field-border: light-dark(rgba(60, 60, 60, 0.5), rgba(200, 200, 210, 0.5));
+  --field-radius: 6px;
+}
+
+@theme {
+  --color-hdg-button: light-dark(--alpha(var(--color-orange-400) / 70%), var(--color-blue-900));
+  --color-hdg-button-hover: light-dark(--alpha(var(--color-orange-200) / 90%), --alpha(var(--color-blue-950) / 90%));
+  --color-link: light-dark(#0076d1, #60bafe);
+  --color-bg: light-dark(#f9f9ff, #212229);
+  --color-field: light-dark(#fff, #3b3b3b);
+  --color-error: light-dark(#a00, #faa);
+  --color-card: light-dark(#ededef, #1c1c21);
+  --color-text: light-dark(#212231, #efeff2);
+  --color-muted: light-dark(#41424a, #dbdbde);
+  --color-text-strong: light-dark(#000, #fff);
+  --color-bg-strong: light-dark(#fff, #000);
+  --color-border: light-dark(#dbdbde, #61626a);
+
+  /* stylelint-disable-next-line custom-property-pattern */
+  --radius-1\.5: 0.1875rem;
+  --radius-round: 50%;
+}
+
+.mini {
+  --field-padding: 2px;
+  --field-radius: 3px;
+}

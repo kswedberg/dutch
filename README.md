@@ -1,0 +1,52 @@
+# Dutch!
+
+The name of the game is Dutch!
+
+This is a web app that allows you to play Dutch! with your friends.
+
+## Object of the game
+
+Get the lowest total count of cards or score of your hand compared to other players. You play in a group of two or more persons. This game tests and improves your memory and quick thinking strategy skills.
+
+## Point system:
+
+- Aces are 1
+- All numbered cards are the same value as their number
+- Jacks, Queens, and Kings are all 10 with the following exceptions:
+  - King of spades is 13
+  - King of hearts is 0
+
+### Starting the game:
+
+The Dutch Master decides how many cards each player will start with and how many they can look at once before the game starts. When all players are ready, The Dutch Master will deal the cards to the players.
+
+Each player gets to look at the number of cards the Dutch Master has decided; place them back face down along with the other unknown cards in any order and try to remember them and their positions. This is the ONLY time players get to look at the cards, except when they discard a Queen.
+
+The dealer picks the top card from the pile and places it face up in an adjoining open pile for the round to begin.
+
+## Playing the game
+
+Each time someone throws a card on the open pile, if any player's cards, out of their known ones, matches that discarded card, that player can put it down on the open pile resulting in a lower score.
+
+The next player then picks a card, either from the face-down deck or the face-up "open" pile. After looking at the card, the player can either throw it into the face up pile for everyone to see or hold onto it and throw one of his other cards face up onto the pile.
+When the player is finished, the next player in clockwise direction takes their turn.
+
+If a player picks a Jack or Queen card from the deck, they may use an advantage:
+
+- Jack: swap any one card of yours with any one card of another player without looking at the card.
+- Queen: you can look at ONE card of yours
+
+## Ending the game
+
+If a player has good cards and thinks they have the lowest count of cards, they can call "Dutch" after their turn. At this point, everyone but the player who called Dutch gets one more turn.
+
+Finally, after the remaining players have taken their turns, the player with the lowest score wins the game.
+
+## Penalties
+
+- If a player looks at a card in their hand a second time during play, that’s a penalty for which they get an additional card, the top card in the face down pile, which they place face down in their pile without looking at it.
+- If a player accidentally throws one of their cards on the face up pile thinking it is a matching card but it is not as their memory failed, that’s a penalty. They get to take the non-matching card back and they get the top card from the face down pile as the penalty.
+
+## Suggestion
+
+When it’s your turn, either replace with one of the two known cards you have is higher OR if both known cards are already low cards, take a risk and replace with one of the unknown cards if the card picked is a real low card like a Ace, or Two etc so you may gradually get to know the two unknown cards and work on getting all low cards.

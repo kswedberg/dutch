@@ -1,0 +1,119 @@
+/* this will eventually allow textareas to auto-grow  */
+textarea {
+  /* stylelint-disable-next-line property-no-unknown */
+  form-sizing: normal;
+}
+
+
+/* In the meantime, we can use this (courtesy Chris Coyier https://codepen.io/chriscoyier/pen/XWKEVLy): */
+.textarea-wrap {
+  display: grid;
+}
+
+.textarea-wrap > textarea,
+.textarea-wrap::after {
+  /* Place on top of each other */
+  grid-area: 1 / 1 / 2 / 2;
+}
+
+.textarea-wrap::after {
+  /* Note the weird space! Needed to prevent jumpy behavior */
+  content: attr(data-replicated-value) ' ';
+  white-space: pre-wrap;
+  visibility: hidden;
+}
+
+.textarea-wrap > textarea {
+  resize: none;
+  overflow: hidden;
+}
+
+button {
+  background-color: var(--button);
+  color: #fff;
+  padding: 0.5rem 1rem;
+  appearance: none;
+  cursor: pointer;
+  border-width: 0;
+  border-radius: 3px;
+
+}
+
+select,
+button,
+textarea,
+input {
+  font: inherit;
+  letter-spacing: inherit;
+  word-spacing: inherit;
+  outline: none;
+}
+
+:where(select, textarea, input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range'])) {
+  padding: var(--field-padding);
+  border: 1px solid var(--field-border);
+  border-radius: var(--field-radius);
+  max-width: 20rem;
+  appearance: none;
+}
+
+.textarea-wrap::after,
+textarea {
+  width: 100%;
+}
+
+label {
+  @apply font-bold;
+}
+
+textarea[required],
+.textarea-wrap:has([required])::after,
+input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range'])[required] {
+  border-left-width: 3px;
+
+  &:user-invalid {
+    border-color: red;
+  }
+}
+
+
+/* checkbox & radio */
+
+input[type='checkbox'],
+input[type='radio'] {
+  cursor: pointer;
+
+  & + label {
+    padding-left: 0.5rem;
+    cursor: pointer;
+  }
+}
+
+/* STATES */
+
+select:focus-visible,
+button:focus-visible,
+textarea:focus-visible,
+input:focus-visible {
+  outline: 1px solid var(--focus);
+  box-shadow: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--focus);
+}
+
+input[type='checkbox']:active,
+input[type='radio']:active,
+button:active {
+  transform: translateY(2px);
+}
+
+
+select:disabled,
+button:disabled,
+textarea:disabled,
+input:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+::placeholder {
+  color: var(--form-placeholder);
+}

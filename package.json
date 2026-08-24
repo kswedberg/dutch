@@ -1,0 +1,40 @@
+{
+  "name": "dutch",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "nuxt build",
+    "dev": "nuxt dev",
+    "generate": "nuxt generate",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare"
+  },
+  "dependencies": {
+    "@nuxt/icon": "2.5.0",
+    "@nuxt/image": "2.1.0",
+    "@pinia/nuxt": "^1.0.2",
+    "@vueuse/nuxt": "^14.4.0",
+    "ksjs": "^1.8.1",
+    "mongoose": "^9.9.3",
+    "nanoid": "^6.0.1",
+    "nuxt": "^4.5.2",
+    "nuxt-auth-utils": "^0.5.30",
+    "nuxt-mongoose": "^1.1.2",
+    "pinia": "^4.0.3",
+    "universal-cookie": "^8.1.2",
+    "vue": "^3.5.26",
+    "vue-router": "^5.2.0"
+  },
+  "devDependencies": {
+    "@nuxt/eslint": "1.17.0",
+    "@tailwindcss/postcss": "^4.3.3",
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/node": "^26.2.0",
+    "dotenv": "^17.2.3",
+    "eslint": "^10.9.0",
+    "eslint-config-kswedberg": "^7.4.4",
+    "stylelint-config-kswedberg": "^3.0.1",
+    "svgo": "^4.0.0",
+    "tailwindcss": "^4.3.3"
+  }
+}

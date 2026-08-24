@@ -1,0 +1,182 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  margin: 0;
+  display: grid;
+  height: 100%;
+
+  /* -moz-text-size-adjust: none;
+  -webkit-text-size-adjust: none; */
+  text-size-adjust: none;
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: system-ui, "Segoe UI", Helvetica, Roboto, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+  display: grid;
+  margin: 0;
+  text-rendering: optimizespeed;
+  line-height: 1.5;
+  line-height: var(--line-height, 1.5);
+}
+
+h1,
+h2,
+h3,
+h4,
+button,
+input,
+label {
+  line-height: 1.1;
+}
+
+/* Text wrapping */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+p,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+li,
+dt,
+dd,
+blockquote {
+  overflow-wrap: break-word;
+}
+
+/**
+ * Block element margins
+ */
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+dl,
+dd,
+blockquote {
+  margin-top: var(--line-height, 1.5rem);
+  margin-top: 1lh; /* will use this when it is supported */
+  margin-bottom: var(--line-height, 1.5rem);
+  margin-bottom: 1lh; /* will use this when it is supported */
+}
+
+/* Remove top margin from first child and bottom margin from last child on block elements */
+h1:first-child,
+h2:first-child,
+h3:first-child,
+h4:first-child,
+p:first-child,
+ul:first-child,
+ol:first-child,
+dl:first-child,
+dd:first-child,
+blockquote:first-child {
+  margin-top: 0;
+}
+
+h1:last-child,
+h2:last-child,
+h3:last-child,
+h4:last-child,
+p:last-child,
+ul:last-child,
+ol:last-child,
+dl:last-child,
+dd:last-child,
+blockquote:last-child {
+  margin-bottom: 0;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  text-wrap: balance;
+}
+
+/* ul[role='list'],
+ol[role='list'] {
+  list-style: none;
+} */
+
+/* MEDIA */
+/* CAREFUL!: This could mess up things like google maps */
+:where(img, canvas, svg, video) {
+  max-width: 100%;
+  display: block;
+}
+
+/* FORMS */
+/* input,
+button,
+textarea,
+.textarea-wrap::after,
+select {
+  font: inherit;
+}
+
+select,
+button,
+textarea,
+.textarea-wrap::after,
+input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']) {
+  padding: 0.5rem;
+  border: 1px solid;
+  appearance: none;
+} */
+
+/* Min height for textareas */
+/* textarea:not([rows]) {
+  min-height: 10em;
+  min-height: 10lh;
+} */
+
+:where(select) {
+  display: block;
+  line-height: 1.3;
+  padding: 0.4em 1.4em 0.4em 0.8em;
+  min-width: 6em;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  border: 1px solid #ccc;
+  border-radius: 0;
+  box-shadow: 0 1px 0 1px rgba(0, 0, 0, 0.04);
+  appearance: none;
+  background-color: #fff;
+  background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%2315191e%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22butt%22%20stroke-linejoin%3D%22arcs%22%3E%3Cpath%20d%3D%22M6%209l6%206%206-6%22%2F%3E%3C%2Fsvg%3E');
+  background-repeat: no-repeat;
+  background-position: right 0.4em top 50%;
+  background-size: 1em auto;
+}
+
+/* Remove all animations and transitions for people that prefer not to see them */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

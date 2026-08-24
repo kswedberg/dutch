@@ -1,0 +1,16 @@
+@layer theme, base, components, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme); /* TAILWIND */
+@import   './theme.css' layer(theme);
+@import './reset.css' layer(base);
+
+@import "./elements.css" layer(base);
+@import './forms.css' layer(base);
+/*
+
+@import './tables.css' layer(base);
+@import './buttons.css' layer(components);
+@import './details.css' layer(components);
+@import './vendor.css' layer(components); */
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import './utils.css' layer(utilities);
