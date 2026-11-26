@@ -12,29 +12,29 @@
   "dependencies": {
     "@nuxt/icon": "2.5.0",
     "@nuxt/image": "2.1.0",
-    "@pinia/nuxt": "^1.0.2",
+    "@pinia/nuxt": "^1.0.3",
     "@vueuse/nuxt": "^14.4.0",
     "ksjs": "^1.8.1",
-    "mongoose": "^9.9.3",
-    "nanoid": "^6.0.1",
-    "nuxt": "^4.5.2",
-    "nuxt-auth-utils": "^0.5.30",
+    "mongoose": "^9.13.1",
+    "nanoid": "^6.0.2",
+    "nuxt": "^4.7.0",
+    "nuxt-auth-utils": "^0.5.34",
     "nuxt-mongoose": "^1.1.2",
-    "pinia": "^4.0.3",
+    "pinia": "^4.1.0",
     "universal-cookie": "^8.1.2",
     "vue": "^3.5.26",
     "vue-router": "^5.2.0"
   },
   "devDependencies": {
     "@nuxt/eslint": "1.17.0",
-    "@tailwindcss/postcss": "^4.3.3",
-    "@tailwindcss/vite": "^4.3.3",
-    "@types/node": "^26.2.0",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.7",
     "dotenv": "^17.2.3",
-    "eslint": "^10.9.0",
-    "eslint-config-kswedberg": "^7.4.4",
-    "stylelint-config-kswedberg": "^3.0.1",
-    "svgo": "^4.0.0",
-    "tailwindcss": "^4.3.3"
+    "eslint": "^10.15.0",
+    "eslint-config-kswedberg": "^7.4.5",
+    "stylelint-config-kswedberg": "^3.1.0",
+    "svgo": "^4.1.0",
+    "tailwindcss": "^4.3.5"
   }
 }
