@@ -22,6 +22,15 @@ export default defineWebSocketHandler({
       try {
         const response = await action(room, json);
 
+        if (response?.error) {
+          peer.send(JSON.stringify({
+            error: true,
+            message: response.error,
+          }));
+
+          return;
+        }
+
         if (response) {
           const jsonResponse = response.toJSON();
 

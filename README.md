@@ -10,6 +10,7 @@ Get the lowest total count of cards or score of your hand compared to other play
 
 ## Point system:
 
+- Jokers are not used in the game.
 - Aces are 1
 - All numbered cards are the same value as their number
 - Jacks, Queens, and Kings are all 10 with the following exceptions:

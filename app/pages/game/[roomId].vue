@@ -11,7 +11,7 @@
       :currentPlayer="currentPlayer"
     />
     <dutch-game
-      v-if="game?.status && game.status === 'in_progress'"
+      v-if="game?.status && game.status !== 'pending'"
       @update="updateGame"
       :game="game"
       :currentPlayer="currentPlayer"

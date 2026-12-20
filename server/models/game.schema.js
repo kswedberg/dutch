@@ -36,6 +36,7 @@ const card = {
 const inProcess = {
   playerId: {type: String},
   card: card,
+  fromDeck: {type: Boolean},
 };
 
 /**
@@ -77,6 +78,8 @@ export const GameSchema = defineMongooseModel({
       card: card,
     }],
     inProcess: inProcess,
+    dutchCallerId: {type: String},
+    dutchTurnsLeft: {type: Number},
     rounds: [{
       totalCards: {type: Number},
       faceUpCards: {type: Number},
