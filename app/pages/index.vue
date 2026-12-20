@@ -75,7 +75,7 @@ const createGame = async() => {
 
   useCookie(`${roomId}-IsOwner`, {
     maxAge: 60 * 60 * 24,
-    readonly: true,
+    // readonly: true,
     default: () => 'true',
   });
 };
