@@ -414,3 +414,29 @@ describe('gaps left by matched cards', () => {
     expect(await play('useJack', {player: ann, myCard: {id: 'hearts-2'}, theirPlayerId: bob.id, theirCard: gap})).toEqual({error: 'Invalid cards for Jack swap'});
   });
 });
+
+describe('reorderHand', () => {
+  beforeEach(() => seed());
+
+  it('rearranges your own cards, gaps included', async() => {
+    const order = ['hearts-K', 'clubs-3', 'spades-J', 'hearts-5'];
+    const game = await play('reorderHand', {player: bob, order});
+
+    expect(hand(game, bob)).toEqual(order);
+    expect(game.players[1].hand[0].points).toBe(0);
+  });
+
+  it('rejects anything but a rearrangement of your hand', async() => {
+    const error = {error: 'That is not a rearrangement of your cards'};
+
+    expect(await play('reorderHand', {player: bob, order: ['clubs-3', 'hearts-5', 'spades-J']})).toEqual(error);
+    expect(await play('reorderHand', {player: bob, order: ['clubs-3', 'clubs-3', 'spades-J', 'hearts-K']})).toEqual(error);
+    expect(await play('reorderHand', {player: bob, order: ['hearts-2', 'hearts-5', 'spades-J', 'hearts-K']})).toEqual(error);
+    expect(await play('reorderHand', {player: bob, order: 'clubs-3'})).toEqual(error);
+  });
+
+  it('only works during a round', async() => {
+    seed({status: 'round_over'});
+    expect(await play('reorderHand', {player: bob, order: ['hearts-K', 'clubs-3', 'spades-J', 'hearts-5']})).toEqual({error: 'Game is not in progress'});
+  });
+});

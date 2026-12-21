@@ -278,6 +278,40 @@ describe('dutch-game: matched cards leave a gap', () => {
   });
 });
 
+describe('dutch-game: rearranging your cards', () => {
+  const myListItems = (screen) => myCards(screen).getByRole('listitem');
+
+  it('moves a card with Alt and the arrow keys', async() => {
+    const screen = await setup(makeGame());
+
+    const firstCard = myListItems(screen).first();
+
+    firstCard.element().focus();
+    await userEvent.keyboard('{Alt>}{ArrowRight}{/Alt}');
+
+    expect(lastSent(screen)).toMatchObject({action: 'reorderHand', order: ['hearts-5', 'clubs-3', 'spades-J', 'hearts-K']});
+  });
+
+  it('doesn’t move past either end', async() => {
+    const screen = await setup(makeGame());
+
+    const firstCard = myListItems(screen).first();
+
+    firstCard.element().focus();
+    await userEvent.keyboard('{Alt>}{ArrowLeft}{/Alt}');
+
+    expect(sent(screen)).toEqual([]);
+  });
+
+  it('moves a card by dragging it', async() => {
+    const screen = await setup(makeGame());
+
+    await userEvent.dragAndDrop(myListItems(screen).first(), myListItems(screen).nth(2));
+
+    expect(lastSent(screen)).toMatchObject({action: 'reorderHand', order: ['hearts-5', 'spades-J', 'clubs-3', 'hearts-K']});
+  });
+});
+
 describe('dutch-game: animations', () => {
   const cardElements = (locator) => [...locator.element().querySelectorAll('.aspect-7\\/10')];
 

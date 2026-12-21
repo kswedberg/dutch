@@ -180,17 +180,33 @@
 
       <section v-if="me" aria-label="Your cards">
         <h2 class="m-0 mb-2 text-base">Your cards</h2>
-        <transition-group name="card" tag="div" class="flex flex-wrap gap-2">
-          <dutch-card
-            v-for="card in me.hand"
-            @click="onHandClick(card)"
+        <p id="reorder-hint" class="sr-only">Drag a card (on a touch screen, press and hold it first), or press Alt and an arrow key, to move it.</p>
+        <transition-group
+          ref="handList"
+          name="card"
+          tag="ol"
+          class="m-0 flex list-none flex-wrap gap-2 p-0"
+        >
+          <li
+            v-for="(card, index) in hand"
+            @keydown.alt.left.prevent="moveCardByKey(index, index - 1)"
+            @keydown.alt.right.prevent="moveCardByKey(index, index + 1)"
             :key="card.id"
-            :card="card"
-            :design="game.design"
-            :face-up="revealed.includes(card.id)"
-            :selectable="canPickOwnCard && !card.gap"
-            :class="['w-20 sm:w-28', jackMyCard?.id === card.id && '-translate-y-2 ring-4 ring-sky-500']"
-          />
+            :data-card-id="card.id"
+            :tabindex="canPickOwnCard && !card.gap ? undefined : 0"
+            class="rounded-md"
+            aria-describedby="reorder-hint"
+            aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
+          >
+            <dutch-card
+              @click="onHandClick(card)"
+              :card="card"
+              :design="game.design"
+              :face-up="revealed.includes(card.id)"
+              :selectable="canPickOwnCard && !card.gap"
+              :class="['w-20 sm:w-28', jackMyCard?.id === card.id && '-translate-y-2 ring-4 ring-sky-500']"
+            />
+          </li>
         </transition-group>
       </section>
       <p v-else>You are watching this game.</p>
@@ -199,6 +215,8 @@
 </template>
 
 <script setup>
+import {dragAndDrop, tearDown} from '@formkit/drag-and-drop';
+
 const REVEAL_MS = 4000;
 
 const props = defineProps({
@@ -421,4 +439,64 @@ const onOtherCardClick = (player, card) => {
     cancelSelecting();
   }
 };
+
+// Rearranging your own cards: everyone sees the move via the card transition-group.
+// `hand` is a local copy so the library can sort it live during a drag; the server's order wins on every change.
+const hand = ref([]);
+const handList = useTemplateRef('handList');
+const idsOf = (cards) => cards.map((c) => c.id);
+let refocusCardId = null;
+
+const sendOrder = (order) => {
+  if (order.join() !== idsOf(me.value.hand).join()) {
+    send('reorderHand', {order});
+  }
+};
+
+const moveCardByKey = (from, to) => {
+  const order = idsOf(me.value.hand);
+
+  if (to < 0 || to >= order.length) {
+    return;
+  }
+  order.splice(to, 0, ...order.splice(from, 1));
+  refocusCardId = order[to];
+  sendOrder(order);
+};
+
+watch(() => handList.value?.$el, (parent) => {
+  if (!parent) {
+    return;
+  }
+  dragAndDrop({
+    parent,
+    getValues: () => hand.value,
+    setValues: (values) => {
+      hand.value = values;
+    },
+    config: {
+      // On touch screens, hold a card before dragging so a swipe still scrolls the page
+      longPress: true,
+      longPressDuration: 300,
+      dragPlaceholderClass: 'opacity-40',
+      synthDragPlaceholderClass: 'opacity-40',
+      onDragend: () => sendOrder(idsOf(hand.value)),
+    },
+  });
+  onWatcherCleanup(() => tearDown(parent));
+}, {flush: 'post'});
+
+watch(() => idsOf(me.value?.hand || []).join(), async() => {
+  hand.value = [...me.value?.hand || []];
+  if (!refocusCardId) {
+    return;
+  }
+
+  // Keep keyboard focus on a moved card once the server confirms its new position
+  await nextTick();
+  const li = document.querySelector(`[data-card-id="${refocusCardId}"]`);
+
+  (li?.querySelector('button') || li)?.focus();
+  refocusCardId = null;
+}, {immediate: true});
 </script>

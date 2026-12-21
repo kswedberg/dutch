@@ -421,6 +421,30 @@ export const gameActions = {
     return game.save();
   },
 
+  /** Rearrange your own cards; order is every card id in your hand, gaps included */
+  async reorderHand(roomId, data) {
+    const {game, error} = await findGame(roomId, data, 'player', 'order');
+
+    if (error) {
+      return {error};
+    }
+    if (game.status !== 'in_progress') {
+      return {error: 'Game is not in progress'};
+    }
+
+    const player = game.players.find((p) => p.id === data.player.id);
+    const byId = new Map(player?.hand.map((c) => [c.id, c]));
+    const {order} = data;
+
+    if (!player || !Array.isArray(order) || order.length !== byId.size || new Set(order).size !== order.length || !order.every((id) => byId.has(id))) {
+      return {error: 'That is not a rearrangement of your cards'};
+    }
+
+    player.hand = order.map((id) => byId.get(id));
+
+    return game.save();
+  },
+
   /** The Dutch Master quits the game, or settles a tie as a draw */
   async endGame(roomId, data) {
     const {game, error} = await findGame(roomId, data, 'player');
