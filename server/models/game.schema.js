@@ -26,6 +26,8 @@ const card = {
   color: {type: String},
   points: {type: Number},
   playerId: {type: String},
+  // An empty spot left in a hand by a matched card
+  gap: {type: Boolean},
 };
 
 /**

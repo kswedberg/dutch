@@ -212,8 +212,11 @@ describe('matchCard', () => {
 
   it('throws a matching card onto the pile, even out of turn', async() => {
     const game = await play('matchCard', {player: ann, card: {id: 'spades-5'}});
+    const gap = game.players[0].hand[1];
 
-    expect(hand(game, ann)).toEqual(['hearts-2', 'clubs-9', 'diamonds-K']);
+    expect(gap).toMatchObject({gap: true, id: expect.stringMatching(/^gap-/)});
+    expect(hand(game, ann)).toEqual(['hearts-2', gap.id, 'clubs-9', 'diamonds-K']);
+    expect(handScore(game.players[0].hand)).toBe(21);
     expect(game.discardPile[0].id).toBe('spades-5');
   });
 
@@ -382,5 +385,32 @@ describe('rounds and the game winner', () => {
     expect(game.inProcess).toBeUndefined();
     expect(gameWinnerId(game)).toBeNull();
     expect(await play('endGame', {player: ann})).toEqual({error: 'This game is not being played'});
+  });
+});
+
+describe('gaps left by matched cards', () => {
+  beforeEach(() => {
+    seed();
+    const game = JSON.parse(stored);
+
+    game.players[1].hand[0] = {id: 'gap-1', gap: true};
+    stored = JSON.stringify(game);
+  });
+
+  it('can’t be matched, swapped, peeked at or Jack-swapped', async() => {
+    const gap = {id: 'gap-1'};
+    const notInHand = {error: 'That card is not in your hand'};
+
+    expect(await play('matchCard', {player: bob, card: gap})).toEqual(notInHand);
+    expect(await play('flipCard', {player: bob, card: gap})).toEqual(notInHand);
+    await play('drawCard', {player: bob});
+    expect(await play('playCard', {player: bob, mode: 'swap', card: gap})).toEqual(notInHand);
+
+    seed({turns: [{playerId: bob.id}], players: [
+      {...ann, hand: cards('hearts-2')},
+      {...bob, hand: [{id: 'gap-1', gap: true}]},
+    ]});
+    await play('drawCard', {player: ann});
+    expect(await play('useJack', {player: ann, myCard: {id: 'hearts-2'}, theirPlayerId: bob.id, theirCard: gap})).toEqual({error: 'Invalid cards for Jack swap'});
   });
 });

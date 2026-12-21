@@ -1,6 +1,10 @@
 <template>
+  <div v-if="card.gap" class="block shrink-0 rounded-md border-2 border-dashed border-gray-400/70 aspect-7/10">
+    <span class="sr-only">Empty spot</span>
+  </div>
   <component
     :is="selectable ? 'button' : 'div'"
+    v-else
     :type="selectable ? 'button' : undefined"
     :class="[
       'block shrink-0 overflow-hidden rounded-md border border-gray-300 bg-white aspect-7/10 transition',

@@ -246,3 +246,30 @@ describe('dutch-game: round label', () => {
     await expect.element(screen.getByText('Round 1 of 2 · Ann dealt')).toBeInTheDocument();
   });
 });
+
+describe('dutch-game: matched cards leave a gap', () => {
+  const withGap = () => {
+    const game = makeGame();
+
+    game.players[1].hand[1] = {id: 'gap-1', gap: true};
+
+    return game;
+  };
+
+  it('shows an empty spot that can’t be picked', async() => {
+    const screen = await setup(withGap());
+
+    await screen.getByRole('button', {name: 'Match the 5'}).click();
+    await expect.element(myCards(screen).getByText('Empty spot')).toBeInTheDocument();
+    expect(myCards(screen).getByRole('button').all()).toHaveLength(3);
+  });
+
+  it('offers no match when only gaps are left', async() => {
+    const game = withGap();
+
+    game.players[1].hand = [{id: 'gap-1', gap: true}];
+    const screen = await setup(game);
+
+    await expect.element(screen.getByRole('button', {name: /Match/})).not.toBeInTheDocument();
+  });
+});

@@ -40,7 +40,7 @@ If a player picks a Jack or Queen card from the deck, they may use an advantage:
 
 ### Matching a card:
 
-Each time someone throws a card on the open pile, if any player's cards, out of their known ones, matches that discarded card, that player can put it down on the open pile resulting in a lower score.
+Each time someone throws a card on the open pile, if any player's cards, out of their known ones, matches that discarded card, that player can put it down on the open pile resulting in a lower score. The matched card's spot stays empty, so the player's other cards keep their positions.
 
 ## Ending a round
 

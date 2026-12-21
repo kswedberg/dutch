@@ -98,10 +98,10 @@ const assertHolding = (game, playerId, value) => {
   return null;
 };
 
-/** Find a player and the index of one of their cards */
+/** Find a player and the index of one of their cards (never an empty gap) */
 const findCard = (game, playerId, cardId) => {
   const player = game.players.find((p) => p.id === playerId);
-  const index = player ? player.hand.findIndex((c) => c.id === cardId) : -1;
+  const index = player ? player.hand.findIndex((c) => c.id === cardId && !c.gap) : -1;
 
   return {player, index};
 };
@@ -255,7 +255,8 @@ export const gameActions = {
     const card = player.hand[index];
 
     if (card.value === top.value) {
-      player.hand.splice(index, 1);
+      // Leave an empty spot so the other cards keep their positions
+      player.hand[index] = {id: `gap-${nanoid()}`, gap: true};
       game.discardPile.unshift(card);
     } else {
       const penalty = drawFromDeck(game);

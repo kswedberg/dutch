@@ -104,7 +104,7 @@
               :card="card"
               :design="game.design"
               :face-up="revealed.includes(card.id)"
-              :selectable="canPickOpponentCard"
+              :selectable="canPickOpponentCard && !card.gap"
               class="w-12 sm:w-14"
             />
           </div>
@@ -183,7 +183,7 @@
             :card="card"
             :design="game.design"
             :face-up="revealed.includes(card.id)"
-            :selectable="canPickOwnCard"
+            :selectable="canPickOwnCard && !card.gap"
             :class="['w-20 sm:w-28', jackMyCard?.id === card.id && '-translate-y-2 ring-4 ring-sky-500']"
           />
         </div>
@@ -239,7 +239,7 @@ const dutchCaller = computed(() => props.game.players.find((p) => p.id === props
 
 const canTakeCard = computed(() => isMyTurn.value && !holdingPlayerId.value && !selecting.value);
 const canMatch = computed(() => {
-  return Boolean(me.value?.hand.length && topDiscard.value) && !iAmHolding.value && !selecting.value;
+  return Boolean(me.value?.hand.some((c) => !c.gap) && topDiscard.value) && !iAmHolding.value && !selecting.value;
 });
 const canCallDutch = computed(() => {
   return Boolean(me.value) &&
@@ -376,7 +376,7 @@ const peekWithQueen = (player, card) => {
 };
 
 const onHandClick = (card) => {
-  if (!canPickOwnCard.value) {
+  if (!canPickOwnCard.value || card.gap) {
     return;
   }
 
@@ -406,6 +406,9 @@ const onHandClick = (card) => {
 };
 
 const onOtherCardClick = (player, card) => {
+  if (card.gap) {
+    return;
+  }
   if (selecting.value === 'queen') {
     peekWithQueen(player, card);
   } else if (selecting.value === 'jackTheirs') {
