@@ -96,7 +96,7 @@
             <span v-if="player.id === whoseTurnId" class="font-normal">· playing</span>
             <span v-if="player.id === game.dutchCallerId" class="font-normal">· called Dutch</span>
           </h3>
-          <div class="mt-1 flex gap-1">
+          <transition-group name="card" tag="div" class="mt-1 flex gap-1">
             <dutch-card
               v-for="card in player.hand"
               @click="onOtherCardClick(player, card)"
@@ -107,7 +107,7 @@
               :selectable="canPickOpponentCard && !card.gap"
               class="w-12 sm:w-14"
             />
-          </div>
+          </transition-group>
         </section>
       </div>
 
@@ -124,24 +124,29 @@
           <figcaption class="text-xs">Deck ({{ game.deck.length }})</figcaption>
         </figure>
         <figure class="m-0 flex flex-col items-center gap-1">
-          <dutch-card
-            v-if="topDiscard"
-            @click="takeDiscard"
-            :card="topDiscard"
-            :design="game.design"
-            :selectable="canTakeCard"
-            face-up
-            class="w-20 sm:w-24"
-          />
+          <transition name="card">
+            <dutch-card
+              v-if="topDiscard"
+              @click="takeDiscard"
+              :key="topDiscard.id"
+              :card="topDiscard"
+              :design="game.design"
+              :selectable="canTakeCard"
+              face-up
+              class="w-20 sm:w-24"
+            />
+          </transition>
           <figcaption class="text-xs">Discard pile</figcaption>
         </figure>
         <figure v-if="game.inProcess?.card" class="m-0 flex flex-col items-center gap-1">
-          <dutch-card
-            :card="game.inProcess.card"
-            :design="game.design"
-            :face-up="iAmHolding || !heldFromDeck"
-            class="w-20 -rotate-3 shadow-lg sm:w-24"
-          />
+          <transition name="card" appear>
+            <dutch-card
+              :card="game.inProcess.card"
+              :design="game.design"
+              :face-up="iAmHolding || !heldFromDeck"
+              class="w-20 -rotate-3 shadow-lg sm:w-24"
+            />
+          </transition>
           <figcaption class="text-xs">{{ iAmHolding ? 'Your card' : `${holderName}’s card` }}</figcaption>
         </figure>
       </div>
@@ -175,7 +180,7 @@
 
       <section v-if="me" aria-label="Your cards">
         <h2 class="m-0 mb-2 text-base">Your cards</h2>
-        <div class="flex flex-wrap gap-2">
+        <transition-group name="card" tag="div" class="flex flex-wrap gap-2">
           <dutch-card
             v-for="card in me.hand"
             @click="onHandClick(card)"
@@ -186,7 +191,7 @@
             :selectable="canPickOwnCard && !card.gap"
             :class="['w-20 sm:w-28', jackMyCard?.id === card.id && '-translate-y-2 ring-4 ring-sky-500']"
           />
-        </div>
+        </transition-group>
       </section>
       <p v-else>You are watching this game.</p>
     </template>

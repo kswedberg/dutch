@@ -5,7 +5,11 @@ import DutchGame from '~/components/dutch-game.vue';
 import {ann, bob, cards, makeGame} from './fixtures.js';
 
 const setup = (game, currentPlayer = bob, props = {}) => {
-  return render(DutchGame, {props: {game, currentPlayer, ...props}});
+  return render(DutchGame, {
+    props: {game, currentPlayer, ...props},
+    // Vue Test Utils stubs transitions by default; the animations are part of what we test
+    global: {stubs: {transition: false, 'transition-group': false}},
+  });
 };
 
 const status = (screen) => screen.getByRole('status');
@@ -271,5 +275,30 @@ describe('dutch-game: matched cards leave a gap', () => {
     const screen = await setup(game);
 
     await expect.element(screen.getByRole('button', {name: /Match/})).not.toBeInTheDocument();
+  });
+});
+
+describe('dutch-game: animations', () => {
+  const cardElements = (locator) => [...locator.element().querySelectorAll('.aspect-7\\/10')];
+
+  it('animates a card dropped into another player’s hand, and only that card', async() => {
+    const game = makeGame();
+    const screen = await setup(game, ann);
+    const swapped = structuredClone(game);
+
+    swapped.players[1].hand[2] = cards('clubs-J')[0];
+    await screen.rerender({game: swapped});
+
+    await expect.poll(() => cardElements(cardsOf(screen, bob))[2].className).toContain('card-enter-active');
+    expect(cardElements(cardsOf(screen, bob))[1].className).not.toContain('card-enter-active');
+  });
+
+  it('animates the new top of the discard pile', async() => {
+    const game = makeGame();
+    const screen = await setup(game, ann);
+
+    await screen.rerender({game: {...game, discardPile: cards('clubs-J', 'diamonds-5')}});
+
+    await expect.poll(() => screen.getByText('J♣').element().closest('.aspect-7\\/10').className).toContain('card-enter-active');
   });
 });
