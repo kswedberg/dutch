@@ -45,7 +45,7 @@ describe('waiting-room', () => {
   it('tells a joined player to wait for the Dutch Master', async() => {
     const screen = await render(WaitingRoom, {props: {game: lobby([ann, bob]), currentPlayer: bob}});
 
-    await expect.element(screen.getByText('Waiting for the game master to start the game')).toBeInTheDocument();
+    await expect.element(screen.getByText('Waiting for the Dutch Master to start the game')).toBeInTheDocument();
     await expect.element(screen.getByText('Bob (You)')).toBeInTheDocument();
   });
 });

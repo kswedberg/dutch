@@ -43,7 +43,7 @@
     </div>
     <div v-if="currentPlayer.name && !isOwner">
       <h3>You are all set</h3>
-      <div>Waiting for the game master to start the game</div>
+      <div>Waiting for the Dutch Master to start the game</div>
     </div>
     <div v-if="!currentPlayer.name">
       <h3>You are not in this game. Do you want to join?</h3>
