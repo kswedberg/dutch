@@ -51,7 +51,7 @@ export const GameSchema = defineMongooseModel({
     status: {
       type: String,
       required: true,
-      enum: ['pending', 'in_progress', 'completed'],
+      enum: ['pending', 'in_progress', 'round_over', 'completed'],
       default: 'pending',
     },
     roomId: {
@@ -80,7 +80,6 @@ export const GameSchema = defineMongooseModel({
     inProcess: inProcess,
     dutchCallerId: {type: String},
     dutchTurnsLeft: {type: Number},
-    log: [String],
     rounds: [{
       totalCards: {type: Number},
       faceUpCards: {type: Number},

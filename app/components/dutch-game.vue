@@ -1,9 +1,33 @@
 <template>
   <div class="flex flex-col gap-4">
-    <section v-if="game.status === 'completed'" class="flex flex-col gap-3">
-      <h2 class="m-0 text-xl font-bold">
-        {{ winner ? `${winner.name} wins!` : 'Game over' }}
-      </h2>
+    <p v-if="roundLabel" class="m-0 text-sm font-bold">{{ roundLabel }}</p>
+
+    <section v-if="game.status !== 'in_progress'" class="flex flex-col gap-3">
+      <h2 class="m-0 text-xl font-bold">{{ resultTitle }}</h2>
+
+      <table class="w-auto border-collapse text-left text-sm">
+        <caption class="text-left font-bold">Rounds</caption>
+        <thead>
+          <tr>
+            <th scope="col" class="pr-4">Round</th>
+            <th scope="col" class="pr-4">Dealer</th>
+            <th scope="col">Winner</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(round, index) in game.rounds" :key="index">
+            <th scope="row" class="pr-4 font-normal">{{ index + 1 }}</th>
+            <td class="pr-4">{{ game.players[index % game.players.length].name }}</td>
+            <td>{{ nameOf(round.winner) || '—' }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="m-0">
+        <strong>Rounds won:</strong>
+        {{ winsList.map((p) => `${p.name} ${wins[p.id]}`).join(' · ') }}
+      </p>
+
+      <h3 class="m-0 text-base">Round {{ game.rounds.length }} hands</h3>
       <ol class="m-0 flex list-none flex-col gap-3 p-0">
         <li
           v-for="player in standings"
@@ -25,11 +49,21 @@
           </span>
         </li>
       </ol>
-      <div>
-        <button v-if="isOwner" @click="dealAgain" type="button">Deal another round</button>
-        <p v-else>Waiting for the Dutch Master to deal another round…</p>
+
+      <div v-if="game.status === 'round_over'" class="flex flex-wrap items-center gap-2">
+        <template v-if="isTiebreak">
+          <template v-if="isOwner">
+            <button @click="dealNext" type="button">Play another round</button>
+            <button @click="send('endGame')" type="button" class="bg-gray-600">End in a draw</button>
+          </template>
+          <p v-else class="m-0">Tied! Waiting for the Dutch Master to choose a draw or another round…</p>
+        </template>
+        <button v-else-if="dealer.id === me?.id" @click="dealNext" type="button">
+          Deal round {{ game.rounds.length + 1 }}
+        </button>
+        <p v-else class="m-0">Waiting for {{ dealer.name }} to deal round {{ game.rounds.length + 1 }}…</p>
       </div>
-      <game-log :log="game.log" />
+      <nuxt-link v-else to="/">Start a new game</nuxt-link>
     </section>
 
     <template v-else>
@@ -155,8 +189,6 @@
         </div>
       </section>
       <p v-else>You are watching this game.</p>
-
-      <game-log :log="game.log" />
     </template>
   </div>
 </template>
@@ -225,9 +257,42 @@ const canPickOwnCard = computed(() => {
 });
 const canPickOpponentCard = computed(() => ['jackTheirs', 'queen'].includes(selecting.value));
 
-const winner = computed(() => props.game.players.find((p) => p.id === props.game.rounds?.at(-1)?.winner));
+const dealer = computed(() => nextDealer(props.game));
+const wins = computed(() => roundWins(props.game));
+const winsList = computed(() => [...props.game.players].sort((a, b) => wins.value[b.id] - wins.value[a.id]));
+// round_over always means every round so far has a winner, so this is a tie after everyone has dealt
+const isTiebreak = computed(() => props.game.rounds.length >= props.game.players.length);
 const standings = computed(() => {
   return [...props.game.players].sort((a, b) => handScore(a.hand) - handScore(b.hand));
+});
+
+const roundLabel = computed(() => {
+  const {rounds, players} = props.game;
+
+  if (props.game.status !== 'in_progress') {
+    return '';
+  }
+  const of = rounds.length > players.length ? '(tiebreaker)' : `of ${players.length}`;
+
+  return `Round ${rounds.length} ${of} · ${nameOf(props.game.turns[0]?.playerId)} dealt`;
+});
+
+const resultTitle = computed(() => {
+  const {rounds, players} = props.game;
+
+  if (props.game.status === 'round_over') {
+    return `${nameOf(rounds.at(-1)?.winner)} wins round ${rounds.length}!`;
+  }
+
+  const winnerId = gameWinnerId(props.game);
+
+  if (winnerId) {
+    return `${nameOf(winnerId)} wins the game!`;
+  }
+
+  return rounds.filter((r) => r.winner).length >= players.length ?
+    'The game ended in a draw.' :
+    'The Dutch Master ended the game.';
 });
 
 const prompt = computed(() => {
@@ -298,7 +363,7 @@ const takeDiscard = () => canTakeCard.value && send('takeDiscard');
 const dumpHeld = () => send('playCard', {mode: 'dump'});
 const callDutch = () => send('callDutch');
 
-const dealAgain = () => {
+const dealNext = () => {
   const {totalCards, faceUpCards} = props.game.rounds.at(-1) || {};
 
   send('startGame', {totalCards, faceUpCards});

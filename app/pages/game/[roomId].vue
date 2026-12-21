@@ -10,6 +10,13 @@
     >
       {{ notice }}
     </p>
+    <game-menu
+      v-if="game"
+      @update="updateGame"
+      :game="game"
+      :is-owner="isOwner"
+      :current-player="currentPlayer"
+    />
     <waiting-room
       v-if="game?.status === 'pending'"
       @update="updateGame"

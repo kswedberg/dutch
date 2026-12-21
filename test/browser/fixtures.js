@@ -23,6 +23,5 @@ export const makeGame = (overrides = {}) => ({
   discardPile: cards('diamonds-5'),
   turns: [{playerId: ann.id, card: deckById['diamonds-5']}],
   rounds: [{totalCards: 4, faceUpCards: 2}],
-  log: [],
   ...overrides,
 });

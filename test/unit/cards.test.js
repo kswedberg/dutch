@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {cardLabel, createDeck, currentPlayerId, handScore, shuffle} from '../../shared/utils/cards.js';
+import {cardLabel, createDeck, currentPlayerId, gameWinnerId, handScore, nextDealer, roundWins, shuffle} from '../../shared/utils/cards.js';
 
 const pointsOf = (deck, id) => deck.find((card) => card.id === id).points;
 
@@ -72,5 +72,31 @@ describe('currentPlayerId', () => {
 
   it('is null before the first deal', () => {
     expect(currentPlayerId({players, turns: []})).toBeNull();
+  });
+});
+
+describe('rounds', () => {
+  const players = [{id: 'a'}, {id: 'b'}, {id: 'c'}];
+  const game = (...winners) => ({players, rounds: winners.map((winner) => ({winner}))});
+
+  it('deals starting with the Dutch Master, then clockwise, wrapping for tiebreakers', () => {
+    expect(nextDealer(game()).id).toBe('a');
+    expect(nextDealer(game('a')).id).toBe('b');
+    expect(nextDealer(game('a', 'b', 'c')).id).toBe('a');
+  });
+
+  it('counts rounds won', () => {
+    expect(roundWins(game('b', 'b', undefined))).toEqual({a: 0, b: 2, c: 0});
+  });
+
+  it('has no game winner until everyone has dealt', () => {
+    expect(gameWinnerId(game('b', 'b'))).toBeNull();
+    expect(gameWinnerId(game('b', 'b', undefined))).toBeNull();
+    expect(gameWinnerId(game('b', 'b', 'a'))).toBe('b');
+  });
+
+  it('has no game winner while the most wins are tied', () => {
+    expect(gameWinnerId(game('a', 'b', 'c'))).toBeNull();
+    expect(gameWinnerId(game('a', 'b', 'c', 'c'))).toBe('c');
   });
 });

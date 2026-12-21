@@ -1,7 +1,5 @@
 import {nanoid} from 'nanoid';
 
-const MAX_LOG = 30;
-
 /**
  * Deals cards from a shuffled deck to players in round-robin fashion
  * @param {Array} players - Array of player objects with name property
@@ -32,22 +30,11 @@ export const dealCards = (players, shuffledDeck, round) => {
   return {players, deck};
 };
 
-const nameOf = (game, playerId) => game.players.find((p) => p.id === playerId)?.name ?? 'Someone';
-
-/** Record a human-readable event that every player sees */
-const addLog = (game, message) => {
-  game.log.push(message);
-  if (game.log.length > MAX_LOG) {
-    game.log = game.log.slice(-MAX_LOG);
-  }
-};
-
 /** Draw the top card, reshuffling the discard pile (minus its top card) into the deck when empty */
 const drawFromDeck = (game) => {
   if (!game.deck.length && game.discardPile.length > 1) {
     game.deck = shuffle(game.discardPile.slice(1).map((c) => c.toObject()));
     game.discardPile = game.discardPile.slice(0, 1);
-    addLog(game, 'The deck ran out, so the discard pile was shuffled into a new deck.');
   }
 
   return game.deck.shift();
@@ -68,8 +55,8 @@ const assertTurn = (game, playerId) => {
   return null;
 };
 
-/** @param {Object} game */
-const completeGame = (game) => {
+/** Score the round; the game ends once someone has won the most rounds after everyone has dealt */
+const completeRound = (game) => {
   let winner = game.players[0];
 
   for (const player of game.players) {
@@ -78,14 +65,9 @@ const completeGame = (game) => {
     }
   }
 
-  const round = game.rounds.at(-1);
-
-  if (round) {
-    round.winner = winner.id;
-  }
-  game.status = 'completed';
+  game.rounds.at(-1).winner = winner.id;
+  game.status = gameWinnerId(game) ? 'completed' : 'round_over';
   game.set('inProcess', undefined);
-  addLog(game, `${winner.name} wins with ${handScore(winner.hand)} points!`);
 };
 
 /** @param {Object} game @param {Object} player @param {Object} discardedCard */
@@ -100,7 +82,7 @@ const finishTurn = (game, player, discardedCard) => {
   if (game.dutchCallerId != null && game.dutchTurnsLeft != null) {
     game.dutchTurnsLeft -= 1;
     if (game.dutchTurnsLeft <= 0) {
-      completeGame(game);
+      completeRound(game);
     }
   }
 };
@@ -159,12 +141,11 @@ export const gameActions = {
 
     data.player = {name: playerName, id: nanoid()};
     game.players.push(data.player);
-    addLog(game, `${playerName} joined.`);
 
     return game.save();
   },
 
-  /** Deal a new round. Also used to play again after a round is completed. */
+  /** Deal the next round */
   async startGame(roomId, data) {
     const game = await GameSchema.findOne({roomId});
 
@@ -173,6 +154,9 @@ export const gameActions = {
     }
     if (game.status === 'in_progress') {
       return {error: 'A round is already in progress'};
+    }
+    if (game.status === 'completed') {
+      return {error: 'This game is over'};
     }
     if (game.players.length < 2) {
       return {error: 'At least two players are needed'};
@@ -189,7 +173,7 @@ export const gameActions = {
 
     const {players, deck} = dealt;
     const discardCard = deck.shift();
-    const dealer = players[game.rounds.length % players.length];
+    const dealer = nextDealer(game);
 
     game.players = players;
     game.deck = deck;
@@ -200,7 +184,6 @@ export const gameActions = {
     game.set('dutchTurnsLeft', undefined);
     game.rounds.push(round);
     game.status = 'in_progress';
-    addLog(game, `Round ${game.rounds.length}: ${dealer.name} dealt. ${nameOf(game, currentPlayerId(game))} goes first.`);
 
     return game.save();
   },
@@ -220,7 +203,6 @@ export const gameActions = {
     }
 
     game.inProcess = {playerId: data.player.id, card, fromDeck: true};
-    addLog(game, `${nameOf(game, data.player.id)} drew from the deck.`);
 
     return game.save();
   },
@@ -239,7 +221,6 @@ export const gameActions = {
     const card = game.discardPile.shift();
 
     game.inProcess = {playerId: data.player.id, card, fromDeck: false};
-    addLog(game, `${nameOf(game, data.player.id)} took the ${cardLabel(card)} from the discard pile.`);
 
     return game.save();
   },
@@ -276,14 +257,12 @@ export const gameActions = {
     if (card.value === top.value) {
       player.hand.splice(index, 1);
       game.discardPile.unshift(card);
-      addLog(game, `${player.name} matched the ${cardLabel(top)} with the ${cardLabel(card)}!`);
     } else {
       const penalty = drawFromDeck(game);
 
       if (penalty) {
         player.hand.push(penalty);
       }
-      addLog(game, `${player.name} tried to match the ${cardLabel(top)} with card ${index + 1}, but it was not a match. Penalty card!`);
     }
 
     return game.save();
@@ -324,14 +303,12 @@ export const gameActions = {
     }
 
     const held = game.inProcess.card;
-    const name = nameOf(game, player.id);
 
     if (mode === 'dump') {
       if (!game.inProcess.fromDeck) {
         return {error: 'A card taken from the discard pile must replace one of your cards'};
       }
       game.discardPile.unshift(held);
-      addLog(game, `${name} discarded the ${cardLabel(held)}.`);
       finishTurn(game, player, held);
 
       return game.save();
@@ -348,7 +325,6 @@ export const gameActions = {
 
       gamePlayer.hand[index] = held;
       game.discardPile.unshift(swappedOut);
-      addLog(game, `${name} replaced card ${index + 1} and discarded the ${cardLabel(swappedOut)}.`);
       finishTurn(game, player, swappedOut);
 
       return game.save();
@@ -383,7 +359,6 @@ export const gameActions = {
     mine.player.hand[mine.index] = theirs.player.hand[theirs.index];
     theirs.player.hand[theirs.index] = tmp;
     game.discardPile.unshift(held);
-    addLog(game, `${mine.player.name} used a Jack to swap their card ${mine.index + 1} with ${theirs.player.name}'s card ${theirs.index + 1}.`);
     finishTurn(game, player, held);
 
     return game.save();
@@ -406,11 +381,8 @@ export const gameActions = {
     }
 
     const held = game.inProcess.card;
-    const name = nameOf(game, player.id);
-    const owner = theirPlayerId === player.id ? 'their own' : `${target.player.name}'s`;
 
     game.discardPile.unshift(held);
-    addLog(game, `${name} used a Queen to peek at ${owner} card ${target.index + 1}.`);
     finishTurn(game, player, held);
 
     return game.save();
@@ -440,11 +412,27 @@ export const gameActions = {
 
     game.dutchCallerId = player.id;
     game.dutchTurnsLeft = Math.max(game.players.length - 1, 0);
-    addLog(game, `${nameOf(game, player.id)} called Dutch! Everyone else gets one more turn.`);
 
     if (game.dutchTurnsLeft <= 0) {
-      completeGame(game);
+      completeRound(game);
     }
+
+    return game.save();
+  },
+
+  /** The Dutch Master quits the game, or settles a tie as a draw */
+  async endGame(roomId, data) {
+    const {game, error} = await findGame(roomId, data, 'player');
+
+    if (error) {
+      return {error};
+    }
+    if (!['in_progress', 'round_over'].includes(game.status)) {
+      return {error: 'This game is not being played'};
+    }
+
+    game.status = 'completed';
+    game.set('inProcess', undefined);
 
     return game.save();
   },

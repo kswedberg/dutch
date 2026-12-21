@@ -42,11 +42,17 @@ If a player picks a Jack or Queen card from the deck, they may use an advantage:
 
 Each time someone throws a card on the open pile, if any player's cards, out of their known ones, matches that discarded card, that player can put it down on the open pile resulting in a lower score.
 
-## Ending the game
+## Ending a round
 
 If a player has good cards and thinks they have the lowest count of cards, they "knock twice" on the table after their turn. At this point, everyone but the player who called Dutch gets one more turn.
 
-Finally, after the remaining players have taken their final turns, the player with the lowest score wins the game.
+Finally, after the remaining players have taken their final turns, the player with the lowest score wins the round.
+
+## Rounds and winning the game
+
+A game has one round per player: each player deals one round, starting with the Dutch Master and moving clockwise. The lowest score wins each round, and the player who wins the most rounds wins the game. If players are tied on rounds won after everyone has dealt, the Dutch Master chooses whether to end in a draw or play another round.
+
+The Dutch Master can quit the game at any time from the game menu.
 
 ## Penalties
 

@@ -163,31 +163,86 @@ describe('dutch-game: other players', () => {
   });
 });
 
-describe('dutch-game: game over', () => {
-  const finished = () => makeGame({status: 'completed', rounds: [{totalCards: 4, faceUpCards: 2, winner: bob.id}]});
+describe('dutch-game: between rounds', () => {
+  const afterRound1 = () => makeGame({status: 'round_over', rounds: [{totalCards: 4, faceUpCards: 2, winner: bob.id}]});
 
-  it('ranks players by score with every card face up', async() => {
-    const screen = await setup(finished());
+  it('shows the round winner, who dealt and won each round, and every hand face up', async() => {
+    const screen = await setup(afterRound1());
 
-    await expect.element(screen.getByRole('heading', {name: 'Bob wins!'})).toBeInTheDocument();
+    await expect.element(screen.getByRole('heading', {name: 'Bob wins round 1!'})).toBeInTheDocument();
+    await expect.element(screen.getByRole('row', {name: '1 Ann Bob'})).toBeInTheDocument();
+    await expect.element(screen.getByText(/Rounds won:\s*Bob 1 · Ann 0/)).toBeInTheDocument();
 
-    const rows = screen.getByRole('listitem');
+    const hands = screen.getByRole('listitem');
 
-    await expect.element(rows.first()).toMatchTextContent('Bob: 18 pts');
-    await expect.element(rows.nth(1)).toMatchTextContent('Ann: 26 pts');
+    await expect.element(hands.first()).toMatchTextContent('Bob: 18 pts');
+    await expect.element(hands.nth(1)).toMatchTextContent('Ann: 26 pts');
     await expect.element(screen.getByText('K♦')).toBeInTheDocument();
   });
 
-  it('lets the Dutch Master deal another round with the same settings', async() => {
-    const screen = await setup(finished(), ann, {isOwner: true});
+  it('lets the next dealer deal the next round with the same settings', async() => {
+    const screen = await setup(afterRound1(), bob);
 
-    await screen.getByRole('button', {name: 'Deal another round'}).click();
+    await screen.getByRole('button', {name: 'Deal round 2'}).click();
     expect(lastSent(screen)).toMatchObject({action: 'startGame', totalCards: 4, faceUpCards: 2});
   });
 
-  it('tells everyone else to wait', async() => {
-    const screen = await setup(finished());
+  it('tells everyone else who deals next', async() => {
+    const screen = await setup(afterRound1(), ann, {isOwner: true});
 
-    await expect.element(screen.getByText('Waiting for the Dutch Master to deal another round…')).toBeInTheDocument();
+    await expect.element(screen.getByText('Waiting for Bob to deal round 2…')).toBeInTheDocument();
+    await expect.element(screen.getByRole('button', {name: 'Deal round 2'})).not.toBeInTheDocument();
+  });
+});
+
+describe('dutch-game: a tie after everyone has dealt', () => {
+  const tied = () => makeGame({status: 'round_over', rounds: [{winner: ann.id}, {totalCards: 4, faceUpCards: 2, winner: bob.id}]});
+
+  it('lets the Dutch Master play another round or end in a draw', async() => {
+    const screen = await setup(tied(), ann, {isOwner: true});
+
+    await screen.getByRole('button', {name: 'Play another round'}).click();
+    expect(lastSent(screen)).toMatchObject({action: 'startGame', totalCards: 4, faceUpCards: 2});
+
+    await screen.getByRole('button', {name: 'End in a draw'}).click();
+    expect(lastSent(screen)).toMatchObject({action: 'endGame', player: ann});
+  });
+
+  it('tells everyone else to wait for the Dutch Master', async() => {
+    const screen = await setup(tied(), bob);
+
+    await expect.element(screen.getByText(/Tied! Waiting for the Dutch Master/)).toBeInTheDocument();
+    await expect.element(screen.getByRole('button', {name: 'Play another round'})).not.toBeInTheDocument();
+  });
+});
+
+describe('dutch-game: game over', () => {
+  const over = (...winners) => makeGame({status: 'completed', rounds: winners.map((winner) => ({winner}))});
+
+  it('names the player who won the most rounds', async() => {
+    const screen = await setup(over(bob.id, bob.id), ann, {isOwner: true});
+
+    await expect.element(screen.getByRole('heading', {name: 'Bob wins the game!'})).toBeInTheDocument();
+    await expect.element(screen.getByRole('link', {name: 'Start a new game'})).toBeInTheDocument();
+  });
+
+  it('reports a draw', async() => {
+    const screen = await setup(over(ann.id, bob.id));
+
+    await expect.element(screen.getByRole('heading', {name: 'The game ended in a draw.'})).toBeInTheDocument();
+  });
+
+  it('reports a game the Dutch Master quit early', async() => {
+    const screen = await setup(over(bob.id, undefined));
+
+    await expect.element(screen.getByRole('heading', {name: 'The Dutch Master ended the game.'})).toBeInTheDocument();
+  });
+});
+
+describe('dutch-game: round label', () => {
+  it('shows the round and dealer during play', async() => {
+    const screen = await setup(makeGame());
+
+    await expect.element(screen.getByText('Round 1 of 2 · Ann dealt')).toBeInTheDocument();
   });
 });

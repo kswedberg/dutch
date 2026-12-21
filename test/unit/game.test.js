@@ -24,7 +24,6 @@ const seed = (state = {}) => {
     // Ann dealt, so it is Bob's turn
     turns: [{playerId: ann.id, card: deckById['diamonds-5']}],
     rounds: [{totalCards: 4, faceUpCards: 2}],
-    log: [],
     ...state,
   }));
 };
@@ -118,8 +117,8 @@ describe('startGame', () => {
     expect((await play('startGame', {player: ann})).error).toMatch(/already in progress/);
   });
 
-  it('re-deals a completed game from scratch and rotates the dealer', async() => {
-    seed({status: 'completed', dutchCallerId: bob.id, dutchTurnsLeft: 0});
+  it('deals the next round from scratch and rotates the dealer', async() => {
+    seed({status: 'round_over', dutchCallerId: bob.id, dutchTurnsLeft: 0, rounds: [{totalCards: 4, faceUpCards: 2, winner: bob.id}]});
     const game = await play('startGame', {player: ann, totalCards: 3, faceUpCards: 1});
 
     expect(game.status).toBe('in_progress');
@@ -153,7 +152,6 @@ describe('drawing', () => {
     expect(game.discardPile.map((c) => c.id)).toEqual(['diamonds-5']);
     expect(['clubs-7', 'spades-8']).toContain(game.inProcess.card.id);
     expect(game.deck).toHaveLength(1);
-    expect(game.log.at(-2)).toMatch(/shuffled into a new deck/);
   });
 
   it('reports when there is nothing left to draw', async() => {
@@ -188,7 +186,6 @@ describe('playCard', () => {
 
     expect(hand(game, bob)).toEqual(['clubs-3', 'hearts-5', 'clubs-J', 'hearts-K']);
     expect(game.discardPile[0].id).toBe('spades-J');
-    expect(game.log.at(-1)).toBe('Bob replaced card 3 and discarded the J♠.');
   });
 
   it('requires a card taken from the discard pile to be kept', async() => {
@@ -218,7 +215,6 @@ describe('matchCard', () => {
 
     expect(hand(game, ann)).toEqual(['hearts-2', 'clubs-9', 'diamonds-K']);
     expect(game.discardPile[0].id).toBe('spades-5');
-    expect(game.log.at(-1)).toBe('Ann matched the 5♦ with the 5♠!');
   });
 
   it('gives a penalty card for a wrong match and keeps the card', async() => {
@@ -226,13 +222,12 @@ describe('matchCard', () => {
 
     expect(hand(game, ann)).toEqual(['hearts-2', 'spades-5', 'clubs-9', 'diamonds-K', 'clubs-J']);
     expect(game.discardPile[0].id).toBe('diamonds-5');
-    expect(game.log.at(-1)).toMatch(/card 3, but it was not a match\. Penalty card!/);
   });
 
   it('judges the card in your hand, not the one the client describes', async() => {
     const forged = {id: 'clubs-9', value: '5'};
 
-    expect((await play('matchCard', {player: ann, card: forged})).log.at(-1)).toMatch(/Penalty/);
+    expect(hand(await play('matchCard', {player: ann, card: forged}), ann)).toHaveLength(5);
     expect(await play('matchCard', {player: ann, card: {id: 'hearts-5'}})).toEqual({error: 'That card is not in your hand'});
   });
 
@@ -269,7 +264,6 @@ describe('useJack', () => {
     expect(hand(game, ann)[1]).toBe('clubs-3');
     expect(game.discardPile[0].id).toBe('clubs-J');
     expect(game.turns.at(-1)).toMatchObject({playerId: bob.id, card: {id: 'clubs-J'}});
-    expect(game.log.at(-1)).toBe('Bob used a Jack to swap their card 1 with Ann\'s card 2.');
   });
 
   it('only works with a Jack drawn from the deck', async() => {
@@ -287,12 +281,11 @@ describe('useJack', () => {
 describe('useQueen', () => {
   beforeEach(() => seed({deck: cards('hearts-Q', 'clubs-J')}));
 
-  it('discards the Queen, logs the peek and ends the turn', async() => {
+  it('discards the Queen and ends the turn', async() => {
     await play('drawCard', {player: bob});
     const game = await play('useQueen', {player: bob, theirPlayerId: ann.id, theirCard: {id: 'clubs-9'}});
 
     expect(game.discardPile[0].id).toBe('hearts-Q');
-    expect(game.log.at(-1)).toBe('Bob used a Queen to peek at Ann\'s card 3.');
     expect(currentPlayerId(game)).toBe(ann.id);
   });
 
@@ -300,7 +293,8 @@ describe('useQueen', () => {
     await play('drawCard', {player: bob});
     const game = await play('useQueen', {player: bob, theirPlayerId: bob.id, theirCard: {id: 'spades-J'}});
 
-    expect(game.log.at(-1)).toBe('Bob used a Queen to peek at their own card 3.');
+    expect(game.discardPile[0].id).toBe('hearts-Q');
+    expect(currentPlayerId(game)).toBe(ann.id);
   });
 
   it('rejects any other held card', async() => {
@@ -317,7 +311,7 @@ describe('callDutch', () => {
     expect((await play('callDutch', {player: ann})).error).toMatch(/right after your turn/);
   });
 
-  it('gives everyone else one more turn, then the lowest score wins', async() => {
+  it('gives everyone else one more turn, then the lowest score wins the round', async() => {
     await play('drawCard', {player: bob});
     await play('playCard', {player: bob, mode: 'dump'});
     let game = await play('callDutch', {player: bob});
@@ -328,9 +322,8 @@ describe('callDutch', () => {
     await play('drawCard', {player: ann});
     game = await play('playCard', {player: ann, mode: 'dump'});
 
-    expect(game.status).toBe('completed');
+    expect(game.status).toBe('round_over');
     expect(game.rounds.at(-1).winner).toBe(bob.id);
-    expect(game.log.at(-1)).toBe('Bob wins with 18 points!');
     expect(await play('matchCard', {player: ann, card: {id: 'spades-5'}})).toEqual({error: 'Game is not in progress'});
   });
 
@@ -339,5 +332,55 @@ describe('callDutch', () => {
     await play('playCard', {player: bob, mode: 'dump'});
     await play('drawCard', {player: ann});
     expect((await play('callDutch', {player: bob})).error).toMatch(/Too late/);
+  });
+});
+
+describe('rounds and the game winner', () => {
+  // Bob (18 pts) calls Dutch after one turn; Ann (26 pts) takes her last turn
+  const playRoundWonByBob = async() => {
+    await play('drawCard', {player: bob});
+    await play('playCard', {player: bob, mode: 'dump'});
+    await play('callDutch', {player: bob});
+    await play('drawCard', {player: ann});
+
+    return play('playCard', {player: ann, mode: 'dump'});
+  };
+  const roundTwo = (firstWinner) => seed({rounds: [{winner: firstWinner}, {totalCards: 4, faceUpCards: 2}]});
+
+  it('keeps playing until every player has dealt', async() => {
+    seed();
+    expect((await playRoundWonByBob()).status).toBe('round_over');
+  });
+
+  it('ends once everyone has dealt and one player has won the most rounds', async() => {
+    roundTwo(bob.id);
+    const game = await playRoundWonByBob();
+
+    expect(game.status).toBe('completed');
+    expect(gameWinnerId(game)).toBe(bob.id);
+    expect(await play('startGame', {player: ann})).toEqual({error: 'This game is over'});
+  });
+
+  it('leaves a tie for the Dutch Master to settle', async() => {
+    roundTwo(ann.id);
+    let game = await playRoundWonByBob();
+
+    expect(game.status).toBe('round_over');
+    expect(gameWinnerId(game)).toBeNull();
+
+    // Another round: the deal keeps rotating, back to the Dutch Master
+    game = await play('startGame', {player: ann, totalCards: 4, faceUpCards: 2});
+    expect(game.rounds).toHaveLength(3);
+    expect(game.turns[0].playerId).toBe(ann.id);
+  });
+
+  it('lets the Dutch Master end the game at any time', async() => {
+    seed({inProcess: {playerId: bob.id, fromDeck: true, card: deckById['clubs-7']}});
+    const game = await play('endGame', {player: ann});
+
+    expect(game.status).toBe('completed');
+    expect(game.inProcess).toBeUndefined();
+    expect(gameWinnerId(game)).toBeNull();
+    expect(await play('endGame', {player: ann})).toEqual({error: 'This game is not being played'});
   });
 });
