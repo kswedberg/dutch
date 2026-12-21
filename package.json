@@ -11,6 +11,9 @@
     "postinstall": "nuxt prepare",
     "start": "PORT=3660 node .output/server/index.mjs",
     "build-remote": "PORT=3660 REMOTE=true nuxt build",
+    "test": "vitest",
+    "test:unit": "vitest --project unit",
+    "test:browser": "vitest --project browser",
     "start-remote": "PORT=3660 pm2 startOrRestart ecosystem.config.cjs --env production",
     "release": "source ./scripts/deploy.sh",
     "release:patch": "source ./scripts/deploy.sh patch",
@@ -35,15 +38,20 @@
   },
   "devDependencies": {
     "@nuxt/eslint": "1.17.0",
+    "@nuxt/test-utils": "^4.5.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
+    "@vitest/browser-playwright": "^5.1.2",
+    "@vitest/eslint-plugin": "^1.6.28",
+    "@vue/test-utils": "^2.6.0",
     "dotenv": "^18.0.10",
     "eslint": "^10.17.0",
     "eslint-config-kswedberg": "^7.4.5",
     "stylelint-config-kswedberg": "^3.1.0",
     "svgo": "^4.1.0",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.4"
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
   }
 }

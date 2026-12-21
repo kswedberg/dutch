@@ -23,3 +23,6 @@ scripts/deploy.sh
 .env
 .env.*
 !.env.example
+
+# Vitest browser-mode failure screenshots
+.vitest
