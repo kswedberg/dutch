@@ -44,9 +44,9 @@ Each time someone throws a card on the open pile, if any player's cards, out of 
 
 ## Ending the game
 
-If a player has good cards and thinks they have the lowest count of cards, they can call "Dutch" after their turn. At this point, everyone but the player who called Dutch gets one more turn.
+If a player has good cards and thinks they have the lowest count of cards, they "knock twice" on the table after their turn. At this point, everyone but the player who called Dutch gets one more turn.
 
-Finally, after the remaining players have taken their turns, the player with the lowest score wins the game.
+Finally, after the remaining players have taken their final turns, the player with the lowest score wins the game.
 
 ## Penalties
 
