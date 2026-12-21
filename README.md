@@ -27,15 +27,20 @@ The dealer picks the top card from the pile and places it face up in an adjoinin
 
 ## Playing the game
 
-Each time someone throws a card on the open pile, if any player's cards, out of their known ones, matches that discarded card, that player can put it down on the open pile resulting in a lower score.
-
 The next player then picks a card, either from the face-down deck or the face-up "open" pile. After looking at the card, the player can either throw it into the face up pile for everyone to see or hold onto it and throw one of his other cards face up onto the pile.
+
 When the player is finished, the next player in clockwise direction takes their turn.
+
+### Using a Jack or Queen card
 
 If a player picks a Jack or Queen card from the deck, they may use an advantage:
 
 - Jack: swap any one card of yours with any one card of another player without looking at the card.
-- Queen: you can look at ONE card of yours
+- Queen: you can look at any ONE card from any player's hand.
+
+### Matching a card:
+
+Each time someone throws a card on the open pile, if any player's cards, out of their known ones, matches that discarded card, that player can put it down on the open pile resulting in a lower score.
 
 ## Ending the game
 
@@ -46,8 +51,8 @@ Finally, after the remaining players have taken their turns, the player with the
 ## Penalties
 
 - If a player looks at a card in their hand a second time during play, that’s a penalty for which they get an additional card, the top card in the face down pile, which they place face down in their pile without looking at it.
-- If a player accidentally throws one of their cards on the face up pile thinking it is a matching card but it is not as their memory failed, that’s a penalty. They get to take the non-matching card back and they get the top card from the face down pile as the penalty.
+- If a player tries to match, but accidentally throws one of their cards on the face up pile thinking it is a matching card but it is not as their memory failed, that’s a penalty. They must take the non-matching card back as well as the top card from the face down pile as the penalty.
 
 ## Suggestion
 
-When it’s your turn, either replace with one of the two known cards you have is higher OR if both known cards are already low cards, take a risk and replace with one of the unknown cards if the card picked is a real low card like a Ace, or Two etc so you may gradually get to know the two unknown cards and work on getting all low cards.
+When it’s your turn, either replace with one of the known cards you have if it is higher; OR if both known cards are already low cards, take a risk and replace with one of the unknown cards if the card picked is a low card like an Ace, or Two etc so you may gradually get to know the unknown cards and work on getting all low cards.
