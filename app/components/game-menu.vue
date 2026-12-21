@@ -1,5 +1,5 @@
 <template>
-  <div v-if="canQuit" class="flex justify-end">
+  <div class="flex justify-end">
     <button
       type="button"
       popovertarget="game-menu"
@@ -16,6 +16,16 @@
     >
       <div class="flex flex-col gap-2">
         <button
+          @click="() => menu.hidePopover()"
+          type="button"
+          commandfor="rules-dialog"
+          command="show-modal"
+          class="p-1 text-link bg-bg-strong"
+        >
+          Rules
+        </button>
+        <button
+          v-if="canQuit"
           @click="quitGame"
           type="button"
           class="bg-red-700"
@@ -24,6 +34,7 @@
         </button>
       </div>
     </div>
+    <rules-dialog />
   </div>
 </template>
 

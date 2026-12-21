@@ -7,6 +7,21 @@ const setup = (game, currentPlayer, isOwner = false) => render(GameMenu, {props:
 const sent = (screen) => (screen.emitted('update') || []).map(([payload]) => payload);
 
 describe('game-menu', () => {
+  it('opens the rules for any player, and closes them', async() => {
+    const screen = await setup(makeGame({status: 'pending'}), bob);
+
+    await screen.getByRole('button', {name: 'Game menu'}).click();
+    await screen.getByRole('button', {name: 'Rules'}).click();
+
+    const rules = screen.getByRole('dialog', {name: 'How to play Dutch!'});
+
+    await expect.element(rules).toBeVisible();
+    await expect.element(rules.getByText('King of hearts: 0 points')).toBeVisible();
+
+    await rules.getByRole('button', {name: 'Close rules'}).click();
+    expect(document.getElementById('rules-dialog').open).toBe(false);
+  });
+
   it('only lets the Dutch Master quit, and only while the game is on', async() => {
     await expect.element((await setup(makeGame(), bob)).getByRole('button', {name: 'Quit Game', includeHidden: true})).not.toBeInTheDocument();
     await expect.element((await setup(makeGame({status: 'pending'}), ann, true)).getByRole('button', {name: 'Quit Game', includeHidden: true})).not.toBeInTheDocument();
