@@ -118,12 +118,12 @@ describe('startGame', () => {
   });
 
   it('deals the next round from scratch and rotates the dealer', async() => {
-    seed({status: 'round_over', dutchCallerId: bob.id, dutchTurnsLeft: 0, rounds: [{totalCards: 4, faceUpCards: 2, winner: bob.id}]});
+    seed({status: 'round_over', knockerId: bob.id, turnsLeftAfterKnock: 0, rounds: [{totalCards: 4, faceUpCards: 2, winner: bob.id}]});
     const game = await play('startGame', {player: ann, totalCards: 3, faceUpCards: 1});
 
     expect(game.status).toBe('in_progress');
     expect(game.players.map((p) => p.hand.length)).toEqual([3, 3]);
-    expect(game.dutchCallerId).toBeUndefined();
+    expect(game.knockerId).toBeUndefined();
     expect(game.rounds).toHaveLength(2);
     expect(game.turns[0].playerId).toBe(bob.id);
     expect(currentPlayerId(game)).toBe(ann.id);
@@ -307,20 +307,20 @@ describe('useQueen', () => {
   });
 });
 
-describe('callDutch', () => {
+describe('knock', () => {
   beforeEach(() => seed());
 
   it('is not allowed before taking a real turn', async() => {
-    expect((await play('callDutch', {player: ann})).error).toMatch(/right after your turn/);
+    expect((await play('knock', {player: ann})).error).toMatch(/right after your turn/);
   });
 
   it('gives everyone else one more turn, then the lowest score wins the round', async() => {
     await play('drawCard', {player: bob});
     await play('playCard', {player: bob, mode: 'dump'});
-    let game = await play('callDutch', {player: bob});
+    let game = await play('knock', {player: bob});
 
-    expect(game).toMatchObject({dutchCallerId: bob.id, dutchTurnsLeft: 1, status: 'in_progress'});
-    expect(await play('callDutch', {player: bob})).toEqual({error: 'Dutch has already been called'});
+    expect(game).toMatchObject({knockerId: bob.id, turnsLeftAfterKnock: 1, status: 'in_progress'});
+    expect(await play('knock', {player: bob})).toEqual({error: 'Someone has already knocked'});
 
     await play('drawCard', {player: ann});
     game = await play('playCard', {player: ann, mode: 'dump'});
@@ -334,16 +334,16 @@ describe('callDutch', () => {
     await play('drawCard', {player: bob});
     await play('playCard', {player: bob, mode: 'dump'});
     await play('drawCard', {player: ann});
-    expect((await play('callDutch', {player: bob})).error).toMatch(/Too late/);
+    expect((await play('knock', {player: bob})).error).toMatch(/Too late/);
   });
 });
 
 describe('rounds and the game winner', () => {
-  // Bob (18 pts) calls Dutch after one turn; Ann (26 pts) takes her last turn
+  // Bob (18 pts) knocks twice after one turn; Ann (26 pts) takes her last turn
   const playRoundWonByBob = async() => {
     await play('drawCard', {player: bob});
     await play('playCard', {player: bob, mode: 'dump'});
-    await play('callDutch', {player: bob});
+    await play('knock', {player: bob});
     await play('drawCard', {player: ann});
 
     return play('playCard', {player: ann, mode: 'dump'});

@@ -53,9 +53,9 @@
         If you’re wrong, you keep it and take a penalty card from the deck.
       </p>
 
-      <h3>Calling Dutch</h3>
+      <h3>Knocking twice</h3>
       <p>
-        Right after your turn, if you think you have the lowest score, call <strong>Dutch!</strong>
+        Right after your turn, if you think you have the lowest score, <strong>knock twice</strong> (the Knock Knock button).
         Everyone else gets one more turn, then all cards are revealed and the lowest score wins the round.
       </p>
 

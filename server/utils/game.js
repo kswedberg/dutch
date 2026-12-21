@@ -79,9 +79,9 @@ const finishTurn = (game, player, discardedCard) => {
   });
   game.set('inProcess', undefined);
 
-  if (game.dutchCallerId != null && game.dutchTurnsLeft != null) {
-    game.dutchTurnsLeft -= 1;
-    if (game.dutchTurnsLeft <= 0) {
+  if (game.knockerId != null && game.turnsLeftAfterKnock != null) {
+    game.turnsLeftAfterKnock -= 1;
+    if (game.turnsLeftAfterKnock <= 0) {
       completeRound(game);
     }
   }
@@ -180,8 +180,8 @@ export const gameActions = {
     game.discardPile = [discardCard];
     game.turns = [{playerId: dealer.id, card: discardCard}];
     game.set('inProcess', undefined);
-    game.set('dutchCallerId', undefined);
-    game.set('dutchTurnsLeft', undefined);
+    game.set('knockerId', undefined);
+    game.set('turnsLeftAfterKnock', undefined);
     game.rounds.push(round);
     game.status = 'in_progress';
 
@@ -389,8 +389,8 @@ export const gameActions = {
     return game.save();
   },
 
-  /** Call Dutch after your turn — everyone else gets one more turn */
-  async callDutch(roomId, data) {
+  /** Knock twice after your turn — everyone else gets one more turn */
+  async knock(roomId, data) {
     const {game, error} = await findGame(roomId, data, 'player');
     const {player} = data;
 
@@ -400,21 +400,21 @@ export const gameActions = {
     if (game.status !== 'in_progress') {
       return {error: 'Game is not in progress'};
     }
-    if (game.dutchCallerId) {
-      return {error: 'Dutch has already been called'};
+    if (game.knockerId) {
+      return {error: 'Someone has already knocked'};
     }
     if (game.inProcess?.playerId) {
       return {error: 'Too late: the next player has already drawn'};
     }
     // turns[0] is the deal, not a real turn
     if (game.turns.length < 2 || game.turns.at(-1).playerId !== player.id) {
-      return {error: 'You can only call Dutch right after your turn'};
+      return {error: 'You can only knock right after your turn'};
     }
 
-    game.dutchCallerId = player.id;
-    game.dutchTurnsLeft = Math.max(game.players.length - 1, 0);
+    game.knockerId = player.id;
+    game.turnsLeftAfterKnock = Math.max(game.players.length - 1, 0);
 
-    if (game.dutchTurnsLeft <= 0) {
+    if (game.turnsLeftAfterKnock <= 0) {
       completeRound(game);
     }
 

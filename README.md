@@ -46,7 +46,7 @@ Players may rearrange their own cards at any time, in full view of the other pla
 
 ## Ending a round
 
-If a player has good cards and thinks they have the lowest count of cards, they "knock twice" on the table after their turn. At this point, everyone but the player who called Dutch gets one more turn.
+If a player has good cards and thinks they have the lowest count of cards, they "knock twice" on the table after their turn. At this point, everyone but the player who knocked gets one more turn.
 
 Finally, after the remaining players have taken their final turns, the player with the lowest score wins the round.
 

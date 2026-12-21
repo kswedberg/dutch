@@ -106,16 +106,16 @@ describe('dutch-game: your turn', () => {
     await expect.element(cardsOf(screen, ann).getByText('9♣')).toBeInTheDocument();
   });
 
-  it('offers Dutch only right after a real turn of your own', async() => {
+  it('offers Knock Knock only right after a real turn of your own', async() => {
     const afterDeal = await setup(makeGame(), ann);
 
-    await expect.element(afterDeal.getByRole('button', {name: 'Call Dutch!'})).not.toBeInTheDocument();
+    await expect.element(afterDeal.getByRole('button', {name: 'Knock Knock'})).not.toBeInTheDocument();
 
     const game = makeGame({turns: [{playerId: ann.id}, {playerId: bob.id}]});
     const screen = await setup(game);
 
-    await screen.getByRole('button', {name: 'Call Dutch!'}).click();
-    expect(lastSent(screen)).toMatchObject({action: 'callDutch', player: bob});
+    await screen.getByRole('button', {name: 'Knock Knock'}).click();
+    expect(lastSent(screen)).toMatchObject({action: 'knock', player: bob});
   });
 });
 
@@ -153,9 +153,9 @@ describe('dutch-game: other players', () => {
   });
 
   it('announces a Dutch call', async() => {
-    const screen = await setup(makeGame({dutchCallerId: ann.id, dutchTurnsLeft: 1}));
+    const screen = await setup(makeGame({knockerId: ann.id, turnsLeftAfterKnock: 1}));
 
-    await expect.element(screen.getByText(/Ann called Dutch! 1 turn left\./)).toBeInTheDocument();
+    await expect.element(screen.getByText(/Ann knocked twice! 1 turn left\./)).toBeInTheDocument();
   });
 
   it('lets visitors watch without a hand', async() => {

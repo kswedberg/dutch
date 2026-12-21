@@ -76,9 +76,9 @@
       >
         {{ prompt }}
       </p>
-      <p v-if="dutchCaller" class="m-0 rounded-md bg-red-700 px-4 py-2 font-bold text-white">
-        {{ dutchCaller.name }} called Dutch!
-        {{ game.dutchTurnsLeft }} {{ game.dutchTurnsLeft === 1 ? 'turn' : 'turns' }} left.
+      <p v-if="knocker" class="m-0 rounded-md bg-red-700 px-4 py-2 font-bold text-white">
+        {{ knocker.name }} knocked twice!
+        {{ game.turnsLeftAfterKnock }} {{ game.turnsLeftAfterKnock === 1 ? 'turn' : 'turns' }} left.
       </p>
 
       <div class="flex flex-wrap gap-3">
@@ -94,7 +94,7 @@
           <h3 class="m-0 text-sm font-bold">
             {{ player.name }}
             <span v-if="player.id === whoseTurnId" class="font-normal">· playing</span>
-            <span v-if="player.id === game.dutchCallerId" class="font-normal">· called Dutch</span>
+            <span v-if="player.id === game.knockerId" class="font-normal">· knocked</span>
           </h3>
           <transition-group name="card" tag="div" class="mt-1 flex gap-1">
             <dutch-card
@@ -161,12 +161,12 @@
           Match the {{ topDiscard.value }}
         </button>
         <button
-          v-if="canCallDutch"
-          @click="callDutch"
+          v-if="canKnock"
+          @click="knock"
           type="button"
           class="bg-red-700"
         >
-          Call Dutch!
+          Knock Knock
         </button>
         <button
           v-if="selecting"
@@ -258,15 +258,15 @@ const canUseJack = computed(() => iAmHolding.value && heldFromDeck.value && held
 const canUseQueen = computed(() => iAmHolding.value && heldFromDeck.value && heldValue.value === 'Q');
 
 const peeksLeft = computed(() => (iAmHolding.value ? 0 : me.value?.canFlip || 0));
-const dutchCaller = computed(() => props.game.players.find((p) => p.id === props.game.dutchCallerId));
+const knocker = computed(() => props.game.players.find((p) => p.id === props.game.knockerId));
 
 const canTakeCard = computed(() => isMyTurn.value && !holdingPlayerId.value && !selecting.value);
 const canMatch = computed(() => {
   return Boolean(me.value?.hand.some((c) => !c.gap) && topDiscard.value) && !iAmHolding.value && !selecting.value;
 });
-const canCallDutch = computed(() => {
+const canKnock = computed(() => {
   return Boolean(me.value) &&
-    !dutchCaller.value &&
+    !knocker.value &&
     !holdingPlayerId.value &&
     props.game.turns.length > 1 &&
     props.game.turns.at(-1).playerId === me.value.id;
@@ -384,7 +384,7 @@ const send = (action, data = {}) => {
 const drawCard = () => canTakeCard.value && send('drawCard');
 const takeDiscard = () => canTakeCard.value && send('takeDiscard');
 const dumpHeld = () => send('playCard', {mode: 'dump'});
-const callDutch = () => send('callDutch');
+const knock = () => send('knock');
 
 const dealNext = () => {
   const {totalCards, faceUpCards} = props.game.rounds.at(-1) || {};
