@@ -3,7 +3,7 @@
     <h2>Waiting Room</h2>
     <div v-if="isOwner">
       <p>You are the Dutch Master of this game. When everyone is ready, choose the number of cards per player and the number of cards that can be viewed, and then click the button to start the game.</p>
-      <form @submit.prevent="startGame" class="flex flex-col gap-2 items-start">
+      <form @submit.prevent="startGame" novalidate class="flex flex-col gap-2 items-start">
         <div>
           <label for="totalCards">Number of cards per player</label>
           <input
@@ -26,12 +26,15 @@
             class="w-50 block  invalid:border-red-500 invalid:shadow invalid:shadow-red-500"
             id="faceUpCards"
             type="number"
+            min="0"
             autocomplete="off"
             placeholder="<= total cards"
           >
         </div>
         <div class="pt-3">
-          <button type="submit" :class="game.players.length < 2 && 'bg-gray-400 cursor-not-allowed'">{{ game.players.length > 1 ? 'Start Game' : 'Waiting for players...' }}</button>
+          <button type="submit" :disabled="game.players.length < 2">
+            {{ game.players.length > 1 ? 'Start Game' : 'Waiting for players…' }}
+          </button>
         </div>
       </form>
 
@@ -54,6 +57,7 @@
             type="text"
             placeholder="Enter your name"
             autocomplete="name"
+            required
           >
         </div>
         <div class="pt-3">
@@ -63,7 +67,7 @@
     </div>
 
     <h2>Players</h2>
-    <div v-for="player in game.players" :key="player">
+    <div v-for="player in game.players" :key="player.id">
       {{ player.name }} {{ currentPlayer?.id === player.id ? ' (You)' : '' }}
     </div>
   </div>
@@ -95,7 +99,7 @@ const faceUpCards = ref(2);
 const joinGame = () => {
   emit('update', {
     action: 'addPlayer',
-    player: {name: playerName.value}, hand: [],
+    player: {name: playerName.value.trim()},
   });
 };
 
@@ -111,11 +115,6 @@ const maxCardsPerPlayer = computed(() => {
   return max;
 });
 
-const canShare = computed(() => {
-  return typeof navigator !== 'undefined' && navigator.share;
-});
-
-
 const constraints = {
   totalCards() {
     const pass = totalCards.value >= 2 && totalCards.value <= maxCardsPerPlayer.value;
@@ -125,7 +124,7 @@ const constraints = {
     return pass;
   },
   faceUpCards() {
-    const pass = totalCards.value >= faceUpCards.value;
+    const pass = faceUpCards.value >= 0 && totalCards.value >= faceUpCards.value;
 
     faceUpCardsInput.value.setCustomValidity(pass ? '' : 'Players can\'t view more cards than they get');
 
@@ -134,12 +133,13 @@ const constraints = {
 };
 
 const startGame = () => {
-  if (props.game.players.length < 2) {
-    return console.log('not enough players');
-  }
+  // Each check sets its own validity message, so run both before reporting
+  const valid = [constraints.totalCards(), constraints.faceUpCards()].every(Boolean);
 
-  if (!constraints.totalCards() || !constraints.faceUpCards()) {
-    return console.log('failed!');
+  if (!valid) {
+    totalCardsInput.value.form.reportValidity();
+
+    return;
   }
 
   emit('update', {

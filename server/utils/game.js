@@ -1,5 +1,7 @@
 import {nanoid} from 'nanoid';
 
+const MAX_LOG = 30;
+
 /**
  * Deals cards from a shuffled deck to players in round-robin fashion
  * @param {Array} players - Array of player objects with name property
@@ -15,42 +17,49 @@ export const dealCards = (players, shuffledDeck, round) => {
     return {error: 'Not enough cards to deal'};
   }
 
-  const updatedPlayers = players;
+  for (const player of players) {
+    player.hand = [];
+    player.canFlip = faceUpCards;
+  }
 
   // Deal cards in round-robin fashion: one card to each player in turn
   for (let cardIndex = 0; cardIndex < totalCards; cardIndex++) {
-    for (let playerIndex = 0; playerIndex < updatedPlayers.length; playerIndex++) {
-      if (deck.length > 0) {
-        updatedPlayers[playerIndex].canFlip = faceUpCards;
-        updatedPlayers[playerIndex].hand = updatedPlayers[playerIndex].hand || [];
-        updatedPlayers[playerIndex].hand.push(deck.shift());
-      }
+    for (const player of players) {
+      player.hand.push(deck.shift());
     }
   }
 
-  return {
-    players: updatedPlayers,
-    deck,
-  };
+  return {players, deck};
 };
 
-/** @param {Object} game */
-const currentPlayerId = (game) => {
-  const lastTurn = game.turns.at(-1);
+const nameOf = (game, playerId) => game.players.find((p) => p.id === playerId)?.name ?? 'Someone';
 
-  if (!lastTurn) {
-    return null;
+/** Record a human-readable event that every player sees */
+const addLog = (game, message) => {
+  game.log.push(message);
+  if (game.log.length > MAX_LOG) {
+    game.log = game.log.slice(-MAX_LOG);
   }
-  const index = game.players.findIndex((p) => p.id === lastTurn.playerId);
-  const nextIndex = (index + 1) % game.players.length;
+};
 
-  return game.players[nextIndex]?.id ?? null;
+/** Draw the top card, reshuffling the discard pile (minus its top card) into the deck when empty */
+const drawFromDeck = (game) => {
+  if (!game.deck.length && game.discardPile.length > 1) {
+    game.deck = shuffle(game.discardPile.slice(1).map((c) => c.toObject()));
+    game.discardPile = game.discardPile.slice(0, 1);
+    addLog(game, 'The deck ran out, so the discard pile was shuffled into a new deck.');
+  }
+
+  return game.deck.shift();
 };
 
 /** @param {Object} game @param {string} playerId */
 const assertTurn = (game, playerId) => {
+  if (game.status !== 'in_progress') {
+    return {error: 'Game is not in progress'};
+  }
   if (currentPlayerId(game) !== playerId) {
-    return {error: 'Not your turn'};
+    return {error: 'It is not your turn'};
   }
   if (game.inProcess?.playerId) {
     return {error: 'A player is already holding a card'};
@@ -59,41 +68,34 @@ const assertTurn = (game, playerId) => {
   return null;
 };
 
-/** @param {Object} player */
-const handScore = (player) => {
-  return (player.hand || []).reduce((sum, c) => sum + (c.points || 0), 0);
-};
-
 /** @param {Object} game */
 const completeGame = (game) => {
-  let winnerId = game.players[0]?.id;
-  let best = Infinity;
+  let winner = game.players[0];
 
   for (const player of game.players) {
-    const score = handScore(player);
-
-    if (score < best) {
-      best = score;
-      winnerId = player.id;
+    if (handScore(player.hand) < handScore(winner.hand)) {
+      winner = player;
     }
   }
 
   const round = game.rounds.at(-1);
 
   if (round) {
-    round.winner = winnerId;
+    round.winner = winner.id;
   }
   game.status = 'completed';
   game.set('inProcess', undefined);
+  addLog(game, `${winner.name} wins with ${handScore(winner.hand)} points!`);
 };
 
 /** @param {Object} game @param {Object} player @param {Object} discardedCard */
 const finishTurn = (game, player, discardedCard) => {
-  game.set('inProcess', undefined);
+  // Record before clearing inProcess: discardedCard may be inProcess.card, which reads through to it
   game.turns.push({
     playerId: player.id,
     card: discardedCard,
   });
+  game.set('inProcess', undefined);
 
   if (game.dutchCallerId != null && game.dutchTurnsLeft != null) {
     game.dutchTurnsLeft -= 1;
@@ -103,70 +105,83 @@ const finishTurn = (game, player, discardedCard) => {
   }
 };
 
+/** Verify the player is holding a Jack/Queen they drew from the deck */
+const assertHolding = (game, playerId, value) => {
+  const {inProcess} = game;
+
+  if (inProcess?.playerId !== playerId || !inProcess.fromDeck || inProcess.card.value !== value) {
+    return {error: `You must be holding a ${value === 'J' ? 'Jack' : 'Queen'} drawn from the deck`};
+  }
+
+  return null;
+};
+
+/** Find a player and the index of one of their cards */
+const findCard = (game, playerId, cardId) => {
+  const player = game.players.find((p) => p.id === playerId);
+  const index = player ? player.hand.findIndex((c) => c.id === cardId) : -1;
+
+  return {player, index};
+};
+
+const findGame = async(roomId, data, ...required) => {
+  const game = await GameSchema.findOne({roomId});
+
+  if (!game || required.some((key) => !data[key])) {
+    return {error: `Problem finding game component for room ${roomId}`};
+  }
+
+  return {game};
+};
+
 /**
- * Game actions
+ * Game actions. Each receives the room id and the client's message,
+ * and returns either the saved game or {error}.
  * @type {Object}
  */
 export const gameActions = {
-  /**
-   * Add a player to the game
-   * @param {string} roomId - The room id
-   * @param {Object} data - The data
-   * @returns {Object} The game
-   */
   async addPlayer(roomId, data) {
     const game = await GameSchema.findOne({roomId});
-    const playerName = data.player?.name;
+    const playerName = data.player?.name?.trim();
 
     if (!game) {
       return {error: `Game not found for room ${roomId}`};
     }
+    if (game.status !== 'pending') {
+      return {error: 'This game has already started'};
+    }
     if (!playerName) {
       return {error: 'Player name is required'};
     }
-
     if (game.players.some((p) => p.name === playerName)) {
       return {error: `Player name "${playerName}" has already been taken`};
     }
 
-    data.player.id = nanoid();
+    data.player = {name: playerName, id: nanoid()};
+    game.players.push(data.player);
+    addLog(game, `${playerName} joined.`);
 
-    try {
-      game.players.push(data.player);
-      await game.save();
-
-      return game;
-    } catch (error) {
-      console.error('Error adding player to game:');
-      console.error(error);
-
-      return {error: 'Error adding player to game'};
-    }
+    return game.save();
   },
 
-  /**
-   * Start a game
-   * @param {string} roomId - The room id
-   * @param {Object} data - The data
-   * @returns {Object} The game
-   */
+  /** Deal a new round. Also used to play again after a round is completed. */
   async startGame(roomId, data) {
     const game = await GameSchema.findOne({roomId});
 
     if (!game) {
       return {error: `Game not found for room ${roomId}`};
     }
+    if (game.status === 'in_progress') {
+      return {error: 'A round is already in progress'};
+    }
+    if (game.players.length < 2) {
+      return {error: 'At least two players are needed'};
+    }
 
-    const newDeck = createDeck();
-    const shuffledDeck = shuffle(newDeck);
-    const {totalCards = 4, faceUpCards = 2} = data;
-
-    const round = {
-      totalCards,
-      faceUpCards,
-    };
-
-    const dealt = dealCards(game.players, shuffledDeck, round);
+    const totalCards = Number(data.totalCards) || 4;
+    const faceUpCards = Math.min(Number(data.faceUpCards ?? 2) || 0, totalCards);
+    const round = {totalCards, faceUpCards};
+    const dealt = dealCards(game.players, shuffle(createDeck()), round);
 
     if (dealt.error) {
       return {error: dealt.error};
@@ -174,66 +189,45 @@ export const gameActions = {
 
     const {players, deck} = dealt;
     const discardCard = deck.shift();
-    const roundsSoFar = game.rounds.length;
-    const dealer = players[roundsSoFar % players.length];
+    const dealer = players[game.rounds.length % players.length];
 
-    game.turns.push({
-      playerId: dealer.id,
-      card: discardCard,
-    });
-
-    game.deck = deck;
     game.players = players;
+    game.deck = deck;
     game.discardPile = [discardCard];
+    game.turns = [{playerId: dealer.id, card: discardCard}];
+    game.set('inProcess', undefined);
+    game.set('dutchCallerId', undefined);
+    game.set('dutchTurnsLeft', undefined);
     game.rounds.push(round);
     game.status = 'in_progress';
+    addLog(game, `Round ${game.rounds.length}: ${dealer.name} dealt. ${nameOf(game, currentPlayerId(game))} goes first.`);
 
     return game.save();
   },
 
   async drawCard(roomId, data) {
-    const game = await GameSchema.findOne({roomId});
-    const {player} = data;
-
-    if (!game || !player) {
-      return {error: `Problem finding game component for room ${roomId}`};
-    }
-    if (game.status !== 'in_progress') {
-      return {error: 'Game is not in progress'};
-    }
-
-    const turnError = assertTurn(game, player.id);
+    const {game, error} = await findGame(roomId, data, 'player');
+    const turnError = error ? {error} : assertTurn(game, data.player.id);
 
     if (turnError) {
       return turnError;
     }
-    if (!game.deck.length) {
-      return {error: 'Deck is empty'};
+
+    const card = drawFromDeck(game);
+
+    if (!card) {
+      return {error: 'There are no cards left to draw'};
     }
 
-    game.inProcess = {
-      playerId: player.id,
-      card: game.deck.shift(),
-      fromDeck: true,
-    };
+    game.inProcess = {playerId: data.player.id, card, fromDeck: true};
+    addLog(game, `${nameOf(game, data.player.id)} drew from the deck.`);
 
-    await game.save();
-
-    return game;
+    return game.save();
   },
 
   async takeDiscard(roomId, data) {
-    const game = await GameSchema.findOne({roomId});
-    const {player} = data;
-
-    if (!game || !player) {
-      return {error: `Problem finding game component for room ${roomId}`};
-    }
-    if (game.status !== 'in_progress') {
-      return {error: 'Game is not in progress'};
-    }
-
-    const turnError = assertTurn(game, player.id);
+    const {game, error} = await findGame(roomId, data, 'player');
+    const turnError = error ? {error} : assertTurn(game, data.player.id);
 
     if (turnError) {
       return turnError;
@@ -242,233 +236,193 @@ export const gameActions = {
       return {error: 'Discard pile is empty'};
     }
 
-    game.inProcess = {
-      playerId: player.id,
-      card: game.discardPile.shift(),
-      fromDeck: false,
-    };
+    const card = game.discardPile.shift();
 
-    await game.save();
+    game.inProcess = {playerId: data.player.id, card, fromDeck: false};
+    addLog(game, `${nameOf(game, data.player.id)} took the ${cardLabel(card)} from the discard pile.`);
 
-    return game;
-  },
-
-  async discardCard(roomId, data) {
-    const game = await GameSchema.findOne({roomId});
-    const {card, player} = data;
-
-    if (!game || !player || !card) {
-      return {error: `Problem finding game component for room ${roomId}`};
-    }
-    if (game.inProcess?.playerId === player.id) {
-      return {error: 'Finish your drawn card first'};
-    }
-    if (!game.discardPile.length || card.value !== game.discardPile[0].value) {
-      return {error: 'Card does not match the discard pile'};
-    }
-
-    const gamePlayer = game.players.find((p) => p.id === player.id);
-
-    if (!gamePlayer?.hand.some((c) => c.id === card.id)) {
-      return {error: 'Card is not in your hand'};
-    }
-
-    game.discardPile.unshift(card);
-    gamePlayer.hand = gamePlayer.hand.filter((c) => c.id !== card.id);
-    await game.save();
-
-    return game;
+    return game.save();
   },
 
   /**
-   * Flip a card
-   * @param {string} roomId - The room id
-   * @param {Object} data - The data
-   * @returns {Object} The game
+   * Throw a card from your hand onto a matching discard.
+   * A wrong guess is a penalty: the card stays and you draw another one.
    */
+  async matchCard(roomId, data) {
+    const {game, error} = await findGame(roomId, data, 'player', 'card');
+
+    if (error) {
+      return {error};
+    }
+    if (game.status !== 'in_progress') {
+      return {error: 'Game is not in progress'};
+    }
+    if (game.inProcess?.playerId === data.player.id) {
+      return {error: 'Finish playing your drawn card first'};
+    }
+
+    const top = game.discardPile[0];
+    const {player, index} = findCard(game, data.player.id, data.card.id);
+
+    if (!top) {
+      return {error: 'There is nothing to match'};
+    }
+    if (index < 0) {
+      return {error: 'That card is not in your hand'};
+    }
+
+    const card = player.hand[index];
+
+    if (card.value === top.value) {
+      player.hand.splice(index, 1);
+      game.discardPile.unshift(card);
+      addLog(game, `${player.name} matched the ${cardLabel(top)} with the ${cardLabel(card)}!`);
+    } else {
+      const penalty = drawFromDeck(game);
+
+      if (penalty) {
+        player.hand.push(penalty);
+      }
+      addLog(game, `${player.name} tried to match the ${cardLabel(top)} with card ${index + 1}, but it was not a match. Penalty card!`);
+    }
+
+    return game.save();
+  },
+
+  /** Use one of the start-of-round peeks */
   async flipCard(roomId, data) {
-    const game = await GameSchema.findOne({roomId});
-    const {card, player} = data;
+    const {game, error} = await findGame(roomId, data, 'player', 'card');
 
-    if (!game || !player || !card) {
-      return {error: `Problem finding game component for room ${roomId}`};
+    if (error) {
+      return {error};
     }
 
-    game.players = game.players.map((p) => {
-      if (p.name === player.name) {
-        return {
-          ...p,
-          canFlip: p.canFlip - 1,
-        };
-      }
+    const {player, index} = findCard(game, data.player.id, data.card.id);
 
-      return p;
-    });
-    await game.save();
+    if (index < 0) {
+      return {error: 'That card is not in your hand'};
+    }
+    if (!(player.canFlip > 0)) {
+      return {error: 'You have no peeks left'};
+    }
 
-    return game;
+    player.canFlip -= 1;
+
+    return game.save();
   },
 
-  async addCardToHand(roomId, data) {
-    const game = await GameSchema.findOne({roomId});
-    const {player} = data;
-
-    if (!game || !player) {
-      return {error: `Problem finding game component for room ${roomId}`};
-    }
-    if (!game.deck.length) {
-      return {error: 'Deck is empty'};
-    }
-
-    const cardToAdd = game.deck.shift();
-
-    game.players = game.players.map((gamePlayer) => {
-      if (gamePlayer.id === player.id) {
-        gamePlayer.hand.push(cardToAdd);
-      }
-
-      return gamePlayer;
-    });
-
-    await game.save();
-
-    return game;
-  },
-
-  /**
-   * Resolve a held card: dump it or swap with a hand card
-   * @param {string} roomId
-   * @param {Object} data
-   */
+  /** Resolve a held card: dump it or swap with a hand card */
   async playCard(roomId, data) {
-    const game = await GameSchema.findOne({roomId});
+    const {game, error} = await findGame(roomId, data, 'player');
     const {player, mode, card} = data;
 
-    if (!game || !player) {
-      return {error: `Problem finding game component for room ${roomId}`};
+    if (error) {
+      return {error};
     }
     if (game.inProcess?.playerId !== player.id) {
       return {error: 'You are not holding a card'};
     }
 
     const held = game.inProcess.card;
+    const name = nameOf(game, player.id);
 
     if (mode === 'dump') {
+      if (!game.inProcess.fromDeck) {
+        return {error: 'A card taken from the discard pile must replace one of your cards'};
+      }
       game.discardPile.unshift(held);
+      addLog(game, `${name} discarded the ${cardLabel(held)}.`);
       finishTurn(game, player, held);
-      await game.save();
 
-      return game;
+      return game.save();
     }
 
     if (mode === 'swap') {
-      if (!card) {
-        return {error: 'Card to swap is required'};
+      const {player: gamePlayer, index} = findCard(game, player.id, card?.id);
+
+      if (index < 0) {
+        return {error: 'That card is not in your hand'};
       }
 
-      const gamePlayer = game.players.find((p) => p.id === player.id);
-      const handIndex = gamePlayer?.hand.findIndex((c) => c.id === card.id);
+      const swappedOut = gamePlayer.hand[index];
 
-      if (handIndex == null || handIndex < 0) {
-        return {error: 'Card is not in your hand'};
-      }
-
-      const swappedOut = gamePlayer.hand[handIndex];
-
-      gamePlayer.hand[handIndex] = held;
+      gamePlayer.hand[index] = held;
       game.discardPile.unshift(swappedOut);
+      addLog(game, `${name} replaced card ${index + 1} and discarded the ${cardLabel(swappedOut)}.`);
       finishTurn(game, player, swappedOut);
-      await game.save();
 
-      return game;
+      return game.save();
     }
 
     return {error: 'Invalid play mode'};
   },
 
-  /**
-   * Discard held Jack from deck and blind-swap one own card with one opponent card
-   */
+  /** Discard held Jack from deck and blind-swap one own card with one opponent card */
   async useJack(roomId, data) {
-    const game = await GameSchema.findOne({roomId});
+    const {game, error} = await findGame(roomId, data, 'player', 'myCard', 'theirPlayerId', 'theirCard');
     const {player, myCard, theirPlayerId, theirCard} = data;
+    const holdError = error ? {error} : assertHolding(game, player.id, 'J');
 
-    if (!game || !player || !myCard || !theirPlayerId || !theirCard) {
-      return {error: `Problem finding game component for room ${roomId}`};
-    }
-    if (game.inProcess?.playerId !== player.id || !game.inProcess.fromDeck) {
-      return {error: 'You must be holding a Jack drawn from the deck'};
-    }
-    if (game.inProcess.card.value !== 'J') {
-      return {error: 'Held card is not a Jack'};
+    if (holdError) {
+      return holdError;
     }
     if (theirPlayerId === player.id) {
       return {error: 'Pick another player\'s card'};
     }
 
-    const me = game.players.find((p) => p.id === player.id);
-    const them = game.players.find((p) => p.id === theirPlayerId);
-    const myIndex = me?.hand.findIndex((c) => c.id === myCard.id);
-    const theirIndex = them?.hand.findIndex((c) => c.id === theirCard.id);
+    const mine = findCard(game, player.id, myCard.id);
+    const theirs = findCard(game, theirPlayerId, theirCard.id);
 
-    if (myIndex == null || myIndex < 0 || theirIndex == null || theirIndex < 0) {
+    if (mine.index < 0 || theirs.index < 0) {
       return {error: 'Invalid cards for Jack swap'};
     }
 
     const held = game.inProcess.card;
-    const tmp = me.hand[myIndex];
+    const tmp = mine.player.hand[mine.index];
 
-    me.hand[myIndex] = them.hand[theirIndex];
-    them.hand[theirIndex] = tmp;
+    mine.player.hand[mine.index] = theirs.player.hand[theirs.index];
+    theirs.player.hand[theirs.index] = tmp;
     game.discardPile.unshift(held);
+    addLog(game, `${mine.player.name} used a Jack to swap their card ${mine.index + 1} with ${theirs.player.name}'s card ${theirs.index + 1}.`);
     finishTurn(game, player, held);
-    await game.save();
 
-    return game;
+    return game.save();
   },
 
-  /**
-   * Discard held Queen from deck and allow one peek
-   */
+  /** Discard held Queen from deck and peek at any one card (the client reveals it) */
   async useQueen(roomId, data) {
-    const game = await GameSchema.findOne({roomId});
-    const {player} = data;
+    const {game, error} = await findGame(roomId, data, 'player', 'theirPlayerId', 'theirCard');
+    const {player, theirPlayerId, theirCard} = data;
+    const holdError = error ? {error} : assertHolding(game, player.id, 'Q');
 
-    if (!game || !player) {
-      return {error: `Problem finding game component for room ${roomId}`};
-    }
-    if (game.inProcess?.playerId !== player.id || !game.inProcess.fromDeck) {
-      return {error: 'You must be holding a Queen drawn from the deck'};
-    }
-    if (game.inProcess.card.value !== 'Q') {
-      return {error: 'Held card is not a Queen'};
+    if (holdError) {
+      return holdError;
     }
 
-    const me = game.players.find((p) => p.id === player.id);
+    const target = findCard(game, theirPlayerId, theirCard.id);
 
-    if (!me) {
-      return {error: 'Player not found'};
+    if (target.index < 0) {
+      return {error: 'Invalid card for Queen peek'};
     }
 
     const held = game.inProcess.card;
+    const name = nameOf(game, player.id);
+    const owner = theirPlayerId === player.id ? 'their own' : `${target.player.name}'s`;
 
-    me.canFlip = (me.canFlip || 0) + 1;
     game.discardPile.unshift(held);
+    addLog(game, `${name} used a Queen to peek at ${owner} card ${target.index + 1}.`);
     finishTurn(game, player, held);
-    await game.save();
 
-    return game;
+    return game.save();
   },
 
-  /**
-   * Call Dutch after your turn — everyone else gets one more turn
-   */
+  /** Call Dutch after your turn — everyone else gets one more turn */
   async callDutch(roomId, data) {
-    const game = await GameSchema.findOne({roomId});
+    const {game, error} = await findGame(roomId, data, 'player');
     const {player} = data;
 
-    if (!game || !player) {
-      return {error: `Problem finding game component for room ${roomId}`};
+    if (error) {
+      return {error};
     }
     if (game.status !== 'in_progress') {
       return {error: 'Game is not in progress'};
@@ -477,21 +431,21 @@ export const gameActions = {
       return {error: 'Dutch has already been called'};
     }
     if (game.inProcess?.playerId) {
-      return {error: 'Finish the current play first'};
+      return {error: 'Too late: the next player has already drawn'};
     }
-    if (game.turns.at(-1)?.playerId !== player.id) {
+    // turns[0] is the deal, not a real turn
+    if (game.turns.length < 2 || game.turns.at(-1).playerId !== player.id) {
       return {error: 'You can only call Dutch right after your turn'};
     }
 
     game.dutchCallerId = player.id;
     game.dutchTurnsLeft = Math.max(game.players.length - 1, 0);
+    addLog(game, `${nameOf(game, player.id)} called Dutch! Everyone else gets one more turn.`);
 
     if (game.dutchTurnsLeft <= 0) {
       completeGame(game);
     }
 
-    await game.save();
-
-    return game;
+    return game.save();
   },
 };

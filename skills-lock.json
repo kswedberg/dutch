@@ -1,0 +1,96 @@
+{
+  "skills": {
+    "accessibility": {
+      "commit": "624def10f77e31e3e46e87bb255ac47bd6e807a3",
+      "computedHash": "7df4fe27dcb6bce659d254449e0818c42005587fe491bf6d30782616e3f82153",
+      "skillPath": "skills/frontend/accessibility/SKILL.md",
+      "source": "kswedberg/kswedberg-skills",
+      "sourceType": "github"
+    },
+    "code-quality": {
+      "commit": "624def10f77e31e3e46e87bb255ac47bd6e807a3",
+      "computedHash": "8997994ff6bf3d69590f425e7c6156ada7ff8670c9169a43a76234cc65ee3e4b",
+      "skillPath": "skills/general/code-quality/SKILL.md",
+      "source": "kswedberg/kswedberg-skills",
+      "sourceType": "github"
+    },
+    "code-simplification": {
+      "commit": "624def10f77e31e3e46e87bb255ac47bd6e807a3",
+      "computedHash": "2b7b93a3b19d8b04c1e429a216f7fda28adc98111a04355a501e5a50e4e43086",
+      "skillPath": "skills/general/code-simplification/SKILL.md",
+      "source": "kswedberg/kswedberg-skills",
+      "sourceType": "github"
+    },
+    "css": {
+      "commit": "624def10f77e31e3e46e87bb255ac47bd6e807a3",
+      "computedHash": "f31d3e7bc306253ae1024b1335b39faa83ba680cde7d4057153baf1097865213",
+      "skillPath": "skills/frontend/css/SKILL.md",
+      "source": "kswedberg/kswedberg-skills",
+      "sourceType": "github"
+    },
+    "javascript": {
+      "commit": "624def10f77e31e3e46e87bb255ac47bd6e807a3",
+      "computedHash": "3d582c524063dd31cf81b931d5ce3c8b16243ff1bb6e5673fada75bda28dbe17",
+      "skillPath": "skills/frontend/javascript/SKILL.md",
+      "source": "kswedberg/kswedberg-skills",
+      "sourceType": "github"
+    },
+    "mongoose": {
+      "commit": "624def10f77e31e3e46e87bb255ac47bd6e807a3",
+      "computedHash": "c96f8eb0ac7c70802c70d36ee5cd11f955cfcdf2a989ada28b948a0d2feba009",
+      "skillPath": "skills/backend/mongoose/SKILL.md",
+      "source": "kswedberg/kswedberg-skills",
+      "sourceType": "github"
+    },
+    "nginx": {
+      "commit": "624def10f77e31e3e46e87bb255ac47bd6e807a3",
+      "computedHash": "c78c873926c868567039813d9aa7494297ce9d499b2f2f2b8504eda01db67709",
+      "skillPath": "skills/backend/nginx/SKILL.md",
+      "source": "kswedberg/kswedberg-skills",
+      "sourceType": "github"
+    },
+    "node": {
+      "commit": "624def10f77e31e3e46e87bb255ac47bd6e807a3",
+      "computedHash": "f0280a6e791e29d302f478c534c4ae45b4c6f3abb7ba3bcfd729635b2a8ca1e8",
+      "skillPath": "skills/backend/node/SKILL.md",
+      "source": "kswedberg/kswedberg-skills",
+      "sourceType": "github"
+    },
+    "ponytail": {
+      "commit": "624def10f77e31e3e46e87bb255ac47bd6e807a3",
+      "computedHash": "d2f036534047f9ca985ce7acf1089ba498cb0f7dd8654c44a74ef4927d61261f",
+      "skillPath": "skills/general/ponytail/SKILL.md",
+      "source": "kswedberg/kswedberg-skills",
+      "sourceType": "github"
+    },
+    "ponytail-audit": {
+      "commit": "624def10f77e31e3e46e87bb255ac47bd6e807a3",
+      "computedHash": "4ba75b0e5c3e558a9cb6b55e6f1ee5628ea48f97b4c8c3e0744d25aecdc04c03",
+      "skillPath": "skills/general/ponytail-audit/SKILL.md",
+      "source": "kswedberg/kswedberg-skills",
+      "sourceType": "github"
+    },
+    "security-best-practices": {
+      "commit": "624def10f77e31e3e46e87bb255ac47bd6e807a3",
+      "computedHash": "cbaacc20794b109f077362228f8ae179be3c306899e9a65772f4c29cfb8d80bb",
+      "skillPath": "skills/general/security-best-practices/SKILL.md",
+      "source": "kswedberg/kswedberg-skills",
+      "sourceType": "github"
+    },
+    "vue-nuxt": {
+      "commit": "624def10f77e31e3e46e87bb255ac47bd6e807a3",
+      "computedHash": "55c42d5aecb3c0e8e3ece05c177593a01e9210679fe0007ed01d79e6bceeb59c",
+      "skillPath": "skills/frontend/vue-nuxt/SKILL.md",
+      "source": "kswedberg/kswedberg-skills",
+      "sourceType": "github"
+    },
+    "web-interface-guidelines": {
+      "commit": "624def10f77e31e3e46e87bb255ac47bd6e807a3",
+      "computedHash": "07a718d47ef3194ca59a363585881761580a8bfaeb1f74aea1818df82cdeac90",
+      "skillPath": "skills/frontend/web-interface-guidelines/SKILL.md",
+      "source": "kswedberg/kswedberg-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

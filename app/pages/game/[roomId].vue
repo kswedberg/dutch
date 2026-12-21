@@ -1,73 +1,40 @@
 <template>
-  <div class="">
-    <div v-if="error" class="mb-2 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
-      <p>{{ error.message }}</p>
-    </div>
+  <div>
+    <p v-if="error" role="alert" class="mb-2 rounded border border-red-400 bg-red-100 px-4 py-3 text-red-700">
+      {{ error.message }}
+    </p>
+    <p
+      v-if="notice"
+      role="alert"
+      class="fixed inset-x-4 bottom-4 z-20 mx-auto max-w-md rounded-md bg-red-700 px-4 py-3 text-center font-bold text-white shadow-lg"
+    >
+      {{ notice }}
+    </p>
     <waiting-room
-      v-if="game?.status && game.status === 'pending'"
+      v-if="game?.status === 'pending'"
       @update="updateGame"
       :game="game"
-      :isOwner="isOwner"
-      :currentPlayer="currentPlayer"
+      :is-owner="isOwner"
+      :current-player="currentPlayer"
     />
     <dutch-game
-      v-if="game?.status && game.status !== 'pending'"
+      v-else-if="game"
       @update="updateGame"
       :game="game"
-      :currentPlayer="currentPlayer"
+      :is-owner="isOwner"
+      :current-player="currentPlayer"
     />
-    <!-- <dutch-card
-      v-for="card in deck"
-      @flip="() => flipCard(card)"
-      :key="card.id"
-      :card="card"
-    /> -->
   </div>
 </template>
 
 <script setup>
-
+const NOTICE_MS = 4000;
 const route = useRoute();
 const roomId = route.params.roomId;
 const {data: game, error, refresh} = await useFetch(`/api/game/${roomId}`);
-const c = createDeck();
-const deck = ref(c);
 
 const currentPlayer = useCookie(`${roomId}-CurrentPlayer`, {
-  // readonly: true,
   maxAge: 60 * 60 * 24,
-});
-
-const socket = useSocket(roomId);
-
-watch(socket.data, (newValue) => {
-  if (!newValue) {
-    error.value = 'Unknown error';
-    console.log('error', error.value);
-
-    return;
-  }
-
-  try {
-    const json = JSON.parse(newValue);
-
-    if (json.error) {
-      error.value = json;
-      console.log('error', error.value);
-
-      return;
-    }
-    const {action, player} = json;
-
-    if (action === 'addPlayer' && currentPlayer.value.name === player.name) {
-      currentPlayer.value = player;
-    }
-
-    game.value = json;
-
-  } catch (error) {
-    console.error('Error updating game', error);
-  }
 });
 
 const isOwner = useCookie(`${roomId}-IsOwner`, {
@@ -76,12 +43,48 @@ const isOwner = useCookie(`${roomId}-IsOwner`, {
   default: () => false,
 });
 
-const updateGame = (data) => {
-  console.log('sending ws data', data);
-  socket.send(data);
-  if (data.action === 'addPlayer') {
-    currentPlayer.value = data.player;
-  }
+const notice = ref('');
+let noticeTimer;
+let pendingName = '';
+
+const showNotice = (message) => {
+  notice.value = message;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => {
+    notice.value = '';
+  }, NOTICE_MS);
 };
 
+// Re-sync on (re)connect, e.g. after a phone wakes from sleep
+const socket = useSocket(roomId, {onConnected: () => refresh()});
+
+watch(socket.data, (raw) => {
+  let json;
+
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return;
+  }
+
+  if (json.error) {
+    showNotice(json.message);
+
+    return;
+  }
+
+  if (json.action === 'addPlayer' && pendingName && json.player?.name === pendingName) {
+    currentPlayer.value = json.player;
+    pendingName = '';
+  }
+
+  game.value = json;
+});
+
+const updateGame = (data) => {
+  if (data.action === 'addPlayer') {
+    pendingName = data.player.name;
+  }
+  socket.send(data);
+};
 </script>

@@ -56,3 +56,32 @@ export const shuffle = function(els) {
 
   return els;
 };
+
+export const suitSymbols = {
+  hearts: '♥',
+  diamonds: '♦',
+  clubs: '♣',
+  spades: '♠',
+};
+
+/** @param {Object} card @returns {string} e.g. "7♥" */
+export const cardLabel = (card) => `${card.value}${suitSymbols[card.suit] || ''}`;
+
+/** @param {Array} hand @returns {number} */
+export const handScore = (hand = []) => hand.reduce((sum, card) => sum + (card.points || 0), 0);
+
+/**
+ * The player whose turn it is: the one after whoever played last
+ * @param {Object} game
+ * @returns {string|null}
+ */
+export const currentPlayerId = (game) => {
+  const lastTurn = game.turns?.at(-1);
+
+  if (!lastTurn) {
+    return null;
+  }
+  const index = game.players.findIndex((p) => p.id === lastTurn.playerId);
+
+  return game.players[(index + 1) % game.players.length]?.id ?? null;
+};

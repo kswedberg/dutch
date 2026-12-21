@@ -14,12 +14,11 @@ export default defineWebSocketHandler({
   async message(peer, message) {
     const room = getRoomId(peer.request.url);
 
-    const json = message.json() || {};
+    try {
+      const json = message.json() || {};
+      const action = Object.hasOwn(gameActions, json.action) && gameActions[json.action];
 
-    const action = gameActions[json.action];
-
-    if (action) {
-      try {
+      if (action) {
         const response = await action(room, json);
 
         if (response?.error) {
@@ -39,16 +38,13 @@ export default defineWebSocketHandler({
           peer.send(JSON.stringify(jsonResponse));
           peer.publish(room, JSON.stringify(jsonResponse));
         }
-      } catch (error) {
-        const errorResponse = {
-          error: true,
-          message: error.message,
-        };
-
-        peer.send(JSON.stringify(errorResponse));
       }
+    } catch (error) {
+      peer.send(JSON.stringify({
+        error: true,
+        message: error.message,
+      }));
     }
-
   },
 
   close(peer, event) {

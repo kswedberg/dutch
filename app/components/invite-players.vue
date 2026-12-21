@@ -19,7 +19,7 @@
                 class="sr-only"
                 type="text"
                 :value="url"
-                arial-label="Game URL"
+                aria-label="Game URL"
                 readonly
               >
               <div class="tooltip relative">
@@ -40,9 +40,6 @@
           </div>
         </div>
       </div>
-      <div v-if="route.path === '/'">
-        <NuxtLink :to="`/game/${game?.roomId}`">Join the Game</NuxtLink>
-      </div>
     </div>
   </client-only>
 </template>
@@ -56,8 +53,6 @@ const props = defineProps({
 });
 
 useClipboard();
-
-const route = useRoute();
 
 const url = computed(() => {
   if (typeof window === 'undefined') {

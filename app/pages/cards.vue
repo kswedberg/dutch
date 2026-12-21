@@ -9,6 +9,7 @@
         :class="['aspect-7/10',
                  card.suit === 'hearts' || card.suit === 'diamonds' ? 'text-red-500' : 'text-black']"
         :card="card"
+        face-up
       />
     </div>
   </div>

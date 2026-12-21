@@ -27,7 +27,7 @@ The dealer picks the top card from the pile and places it face up in an adjoinin
 
 ## Playing the game
 
-The next player then picks a card, either from the face-down deck or the face-up "open" pile. After looking at the card, the player can either throw it into the face up pile for everyone to see or hold onto it and throw one of his other cards face up onto the pile.
+The next player then picks a card, either from the face-down deck or the face-up "open" pile. After looking at the card, the player can either throw it into the face up pile for everyone to see or hold onto it and throw one of his other cards face up onto the pile. A card taken from the open pile must be kept (it replaces one of the player's cards); only a card drawn from the deck can be thrown straight back.
 
 When the player is finished, the next player in clockwise direction takes their turn.
 

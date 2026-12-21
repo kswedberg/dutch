@@ -8,17 +8,17 @@ import {nanoid} from 'nanoid';
  */
 export default defineEventHandler(async(event) => {
   const body = await readBody(event);
-  const {player, design} = body;
+  const name = body?.player?.name?.trim();
 
-  player.id = nanoid();
-  console.log('player', player, 'design', design);
-  // Validate that we have a player name
-  if (!player) {
+  if (!name) {
     throw createError({
       status: 400,
       statusText: 'A player name is required to create a game',
     });
   }
+
+  const player = {name, id: nanoid()};
+  const design = typeof body.design === 'string' ? body.design : undefined;
 
   // Create the game with the player references
   const game = await GameSchema.create({

@@ -80,6 +80,7 @@ export const GameSchema = defineMongooseModel({
     inProcess: inProcess,
     dutchCallerId: {type: String},
     dutchTurnsLeft: {type: Number},
+    log: [String],
     rounds: [{
       totalCards: {type: Number},
       faceUpCards: {type: Number},

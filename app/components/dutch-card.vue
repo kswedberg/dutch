@@ -1,85 +1,54 @@
 <template>
-  <button
-    @click="onClick"
-    type="button"
+  <component
+    :is="selectable ? 'button' : 'div'"
+    :type="selectable ? 'button' : undefined"
     :class="[
-      card.color === 'red' ? 'text-red-500' : 'text-black',
-      'overflow-hidden bg-white rounded-md',
-      card.side === 'front' ? 'p-2' : 'p-0',
-      'text-2xl font-bold border border-gray-300 aspect-7/10',
+      'block shrink-0 overflow-hidden rounded-md border border-gray-300 bg-white aspect-7/10 transition',
+      faceUp ? 'p-1' : 'p-0',
+      isRed ? 'text-red-600' : 'text-black',
+      selectable && 'cursor-pointer ring-3 ring-amber-400 hover:-translate-y-1 focus-visible:-translate-y-1',
     ]"
   >
-    <slot />
-    <span v-if="card.side === 'front'" class="flex items-center justify-center h-full">
-      <component :is="cardFront" />
-      <span class="sr-only">{{ card.value }} {{ symbols[card.suit] }}</span>
+    <span v-if="faceUp" class="flex h-full items-center justify-center">
+      <component :is="cardFront" aria-hidden="true" />
+      <span class="sr-only">{{ cardLabel(card) }}</span>
     </span>
     <card-design v-else :design="design" />
-  </button>
+  </component>
 </template>
 
 <script setup>
-
 const props = defineProps({
   card: {
     type: Object,
     required: true,
   },
+  faceUp: {
+    type: Boolean,
+    default: false,
+  },
+  selectable: {
+    type: Boolean,
+    default: false,
+  },
   design: {
     type: String,
     default: 'super-waves',
   },
-  isMine: {
-    type: Boolean,
-    default: false,
-  },
-  isDeck: {
-    type: Boolean,
-    default: false,
-  },
-  isDiscard: {
-    type: Boolean,
-    default: false,
-  },
-  canFlip: {
-    type: Number,
-    default: 0,
-  },
 });
 
-const emit = defineEmits(['flip']);
-
-const symbols = {
-  hearts: '♥︎',
-  diamonds: '♦︎',
-  clubs: '♣︎',
-  spades: '♠︎',
-};
-const card = ref(props.card);
 const cardInitialToName = {
   J: 'jack',
   Q: 'queen',
   K: 'king',
   A: 'ace',
 };
-const cardNumber = computed(() => {
-  return (cardInitialToName[props.card.value] || props.card.value).toLowerCase();
-});
+
+const isRed = computed(() => ['hearts', 'diamonds'].includes(props.card.suit));
 
 const cardFront = computed(() => {
-  return `deck-${props.card.suit}-${cardNumber.value}`;
-});
+  const name = (cardInitialToName[props.card.value] || props.card.value).toLowerCase();
 
-if (props.isDiscard && card.value) {
-  card.value.side = 'front';
-}
-const onClick = async() => {
-  if (props.isMine && props.canFlip && card.value.side !== 'front') {
-    card.value.side = 'front';
-    emit('flip', card.value);
-    await delay(5000);
-    // eslint-disable-next-line require-atomic-updates
-    card.value.side = 'back';
-  }
-};
+  return `deck-${props.card.suit}-${name}`;
+});
 </script>
