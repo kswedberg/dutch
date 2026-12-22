@@ -30,6 +30,8 @@
         The Dutch Master chooses how many cards each player gets and how many of them each player may look at.
         Peek at that many of your cards, then remember them and where they are:
         that is the only time you get to see your own cards (unless you use a Queen).
+        A card you peek at stays face up, for your eyes only, until you click it again,
+        and nobody can play until every card is face down.
       </p>
       <p>
         You can rearrange your cards at any time by dragging them (on a touch screen, press and hold first; or use Alt and an arrow key),

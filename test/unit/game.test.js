@@ -1,54 +1,6 @@
-import {beforeEach, describe, expect, it, vi} from 'vitest';
-import {dealCards, gameActions} from '../../server/utils/game.js';
-
-const ROOM = 'ROOM01';
-const ann = {id: 'ann', name: 'Ann'};
-const bob = {id: 'bob', name: 'Bob'};
-const deckById = Object.fromEntries(createDeck().map((c) => [c.id, c]));
-const cards = (...ids) => ids.map((id) => ({...deckById[id]}));
-
-// One fake "database row", stored as JSON like a real round trip
-let stored;
-
-const seed = (state = {}) => {
-  stored = JSON.stringify(new GameSchema({
-    roomId: ROOM,
-    status: 'in_progress',
-    design: 'waves',
-    players: [
-      {...ann, canFlip: 2, hand: cards('hearts-2', 'spades-5', 'clubs-9', 'diamonds-K')},
-      {...bob, canFlip: 2, hand: cards('clubs-3', 'hearts-5', 'spades-J', 'hearts-K')},
-    ],
-    deck: cards('clubs-J', 'hearts-Q', 'diamonds-4'),
-    discardPile: cards('diamonds-5'),
-    // Ann dealt, so it is Bob's turn
-    turns: [{playerId: ann.id, card: deckById['diamonds-5']}],
-    rounds: [{totalCards: 4, faceUpCards: 2}],
-    ...state,
-  }));
-};
-
-const saved = () => JSON.parse(stored);
-
-/** Run an action; return {error} or the saved game as plain JSON */
-const play = async(action, data) => {
-  const result = await gameActions[action](ROOM, data);
-
-  return result.error ? result : saved();
-};
-
-const hand = (game, player) => game.players.find((p) => p.id === player.id).hand.map((c) => c.id);
-
-beforeEach(() => {
-  stored = null;
-  vi.spyOn(GameSchema, 'findOne').mockImplementation(() => stored && GameSchema.hydrate(JSON.parse(stored)));
-  vi.spyOn(GameSchema.prototype, 'save').mockImplementation(async function() {
-    await this.validate();
-    stored = JSON.stringify(this);
-
-    return this;
-  });
-});
+import {beforeEach, describe, expect, it} from 'vitest';
+import {dealCards} from '../../server/utils/game.js';
+import {ann, bob, cards, deckById, hand, play, saved, seed, store} from './fake-game.js';
 
 describe('dealCards', () => {
   it('deals round-robin, resets old hands and sets peeks', () => {
@@ -69,13 +21,13 @@ describe('dealCards', () => {
 describe('addPlayer', () => {
   beforeEach(() => seed({status: 'pending', players: [ann], deck: [], discardPile: [], turns: [], rounds: []}));
 
-  it('adds a player with a trimmed name and a new id', async() => {
+  it('adds a player with a trimmed name, a new id and a secret token', async() => {
     const data = {player: {name: '  Bob  '}};
     const game = await play('addPlayer', data);
 
     expect(game.players.map((p) => p.name)).toEqual(['Ann', 'Bob']);
-    expect(data.player.id).toBeTruthy();
-    expect(game.players[1].id).toBe(data.player.id);
+    expect(data.player).toEqual({name: 'Bob', id: expect.any(String), token: expect.any(String)});
+    expect(game.players[1]).toMatchObject(data.player);
   });
 
   it('rejects a taken or empty name', async() => {
@@ -104,10 +56,25 @@ describe('startGame', () => {
     expect(currentPlayerId(game)).toBe(bob.id);
   });
 
-  it('never allows more peeks than cards', async() => {
-    const game = await play('startGame', {player: ann, totalCards: 3, faceUpCards: 5});
+  it('gives cards random ids, so an id doesn’t give away the card', async() => {
+    const game = await play('startGame', {player: ann});
+    const ids = [...game.deck, ...game.players.flatMap((p) => p.hand)].map((c) => c.id);
 
-    expect(game.players[0].canFlip).toBe(3);
+    expect(new Set(ids).size).toBe(51);
+    expect(ids.filter((id) => id in deckById)).toEqual([]);
+  });
+
+  // Two players can get 2 to 16 cards each, and can't peek at more cards than they get
+  it.each([[1, 0], [17, 2], [2.5, 1], [-2, 0], [3, 5], [4, -1], ['four', 2]])('rejects dealing %s cards with %s peeks', async(totalCards, faceUpCards) => {
+    expect(await play('startGame', {player: ann, totalCards, faceUpCards})).toEqual({error: 'Invalid number of cards to deal'});
+  });
+
+  it('deals as many cards as the limits allow', async() => {
+    expect((await play('startGame', {player: ann, totalCards: 16, faceUpCards: 16})).status).toBe('in_progress');
+  });
+
+  it('only lets the Dutch Master deal the first round', async() => {
+    expect(await play('startGame', {player: bob})).toEqual({error: 'It is Ann’s turn to deal'});
   });
 
   it('needs two players and no round in progress', async() => {
@@ -119,7 +86,9 @@ describe('startGame', () => {
 
   it('deals the next round from scratch and rotates the dealer', async() => {
     seed({status: 'round_over', knockerId: bob.id, turnsLeftAfterKnock: 0, rounds: [{totalCards: 4, faceUpCards: 2, winner: bob.id}]});
-    const game = await play('startGame', {player: ann, totalCards: 3, faceUpCards: 1});
+    expect(await play('startGame', {player: ann})).toEqual({error: 'It is Bob’s turn to deal'});
+
+    const game = await play('startGame', {player: bob, totalCards: 3, faceUpCards: 1});
 
     expect(game.status).toBe('in_progress');
     expect(game.players.map((p) => p.hand.length)).toEqual([3, 3]);
@@ -249,6 +218,32 @@ describe('flipCard', () => {
     expect(await play('flipCard', {player: bob, card: {id: 'spades-J'}})).toEqual({error: 'You have no peeks left'});
   });
 
+  it('doesn’t use up another peek on a card that is already face up', async() => {
+    await play('flipCard', {player: bob, card: {id: 'clubs-3'}});
+    expect((await play('flipCard', {player: bob, card: {id: 'clubs-3'}})).players[1]).toMatchObject({canFlip: 1, peeking: ['clubs-3']});
+  });
+
+  it('holds up play, but not other peeks, until every card is turned back over', async() => {
+    const waiting = {error: 'Play waits until Ann finishes peeking'};
+    const card = {id: 'hearts-2'};
+
+    await play('flipCard', {player: ann, card});
+    expect(await play('drawCard', {player: bob})).toEqual(waiting);
+    expect(await play('takeDiscard', {player: bob})).toEqual(waiting);
+    expect(await play('matchCard', {player: bob, card: {id: 'hearts-5'}})).toEqual(waiting);
+    expect(await play('playCard', {player: bob, mode: 'dump'})).toEqual(waiting);
+    expect(await play('knock', {player: bob})).toEqual(waiting);
+    expect((await play('flipCard', {player: bob, card: {id: 'clubs-3'}})).players[1].peeking).toEqual(['clubs-3']);
+
+    // Only the peeker can turn a card back over
+    await play('flipBack', {player: bob, card});
+    expect(saved().players[0].peeking).toEqual(['hearts-2']);
+
+    await play('flipBack', {player: bob, card: {id: 'clubs-3'}});
+    await play('flipBack', {player: ann, card});
+    expect((await play('drawCard', {player: bob})).inProcess.playerId).toBe(bob.id);
+  });
+
   it('only peeks at your own cards', async() => {
     expect(await play('flipCard', {player: bob, card: {id: 'hearts-2'}})).toEqual({error: 'That card is not in your hand'});
   });
@@ -290,6 +285,8 @@ describe('useQueen', () => {
 
     expect(game.discardPile[0].id).toBe('hearts-Q');
     expect(currentPlayerId(game)).toBe(ann.id);
+    expect(game.players[1].peeking).toEqual(['clubs-9']);
+    expect((await play('drawCard', {player: ann})).error).toMatch(/Bob finishes peeking/);
   });
 
   it('can peek at your own card', async() => {
@@ -379,6 +376,8 @@ describe('rounds and the game winner', () => {
 
   it('lets the Dutch Master end the game at any time', async() => {
     seed({inProcess: {playerId: bob.id, fromDeck: true, card: deckById['clubs-7']}});
+    expect(await play('endGame', {player: bob})).toEqual({error: 'Only the Dutch Master can end the game'});
+
     const game = await play('endGame', {player: ann});
 
     expect(game.status).toBe('completed');
@@ -391,10 +390,10 @@ describe('rounds and the game winner', () => {
 describe('gaps left by matched cards', () => {
   beforeEach(() => {
     seed();
-    const game = JSON.parse(stored);
+    const game = saved();
 
     game.players[1].hand[0] = {id: 'gap-1', gap: true};
-    stored = JSON.stringify(game);
+    store(game);
   });
 
   it('can’t be matched, swapped, peeked at or Jack-swapped', async() => {

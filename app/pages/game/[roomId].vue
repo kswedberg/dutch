@@ -25,6 +25,12 @@
       :current-player="currentPlayer"
     />
     <dutch-game
+      v-else-if="game?.status === 'in_progress'"
+      @update="updateGame"
+      :game="game"
+      :current-player="currentPlayer"
+    />
+    <round-results
       v-else-if="game"
       @update="updateGame"
       :game="game"
@@ -38,21 +44,18 @@
 const NOTICE_MS = 4000;
 const route = useRoute();
 const roomId = route.params.roomId;
-const {data: game, error, refresh} = await useFetch(`/api/game/${roomId}`);
+const {data: game, error} = await useFetch(`/api/game/${roomId}`);
 
+/** {id, name, token}: the token proves to the server that this browser is this player */
 const currentPlayer = useCookie(`${roomId}-CurrentPlayer`, {
   maxAge: 60 * 60 * 24,
 });
 
-const isOwner = useCookie(`${roomId}-IsOwner`, {
-  readonly: true,
-  maxAge: 60 * 60 * 24,
-  default: () => false,
-});
+// The first player is the Dutch Master
+const isOwner = computed(() => Boolean(currentPlayer.value?.id) && game.value?.players[0]?.id === currentPlayer.value.id);
 
 const notice = ref('');
 let noticeTimer;
-let pendingName = '';
 
 const showNotice = (message) => {
   notice.value = message;
@@ -62,8 +65,10 @@ const showNotice = (message) => {
   }, NOTICE_MS);
 };
 
-// Re-sync on (re)connect, e.g. after a phone wakes from sleep
-const socket = useSocket(roomId, {onConnected: () => refresh()});
+// Say who we are on every (re)connect, e.g. after a phone wakes from sleep; the reply is the game as we may see it
+const socket = useSocket(roomId, {
+  onConnected: () => socket.send({action: 'hello', player: currentPlayer.value}),
+});
 
 watch(socket.data, (raw) => {
   let json;
@@ -80,18 +85,12 @@ watch(socket.data, (raw) => {
     return;
   }
 
-  if (json.action === 'addPlayer' && pendingName && json.player?.name === pendingName) {
-    currentPlayer.value = json.player;
-    pendingName = '';
+  if (json.you) {
+    currentPlayer.value = json.you;
   }
 
   game.value = json;
 });
 
-const updateGame = (data) => {
-  if (data.action === 'addPlayer') {
-    pendingName = data.player.name;
-  }
-  socket.send(data);
-};
+const updateGame = (data) => socket.send(data);
 </script>

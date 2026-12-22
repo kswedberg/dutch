@@ -66,8 +66,12 @@ export const GameSchema = defineMongooseModel({
     players: [{
       id: {type: String},
       name: {type: String},
+      // Secret proof of identity, known only to this player's browser; never sent to anyone else
+      token: {type: String},
       hand: [card],
       canFlip: {type: Number, default: 0},
+      // Ids of the cards this player has turned face up to look at; play waits until they turn them back over
+      peeking: [String],
     }],
     deck: [card],
     design: {type: String, default: 'super-waves'},

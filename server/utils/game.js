@@ -18,6 +18,7 @@ export const dealCards = (players, shuffledDeck, round) => {
   for (const player of players) {
     player.hand = [];
     player.canFlip = faceUpCards;
+    player.peeking = [];
   }
 
   // Deal cards in round-robin fashion: one card to each player in turn
@@ -116,6 +117,14 @@ const findGame = async(roomId, data, ...required) => {
   return {game};
 };
 
+/** findGame for moves that have to wait until every peeked-at card is face down again */
+const findGameInPlay = async(...args) => {
+  const {game, error} = await findGame(...args);
+  const peeker = game?.players.find((p) => p.peeking.length);
+
+  return peeker ? {error: `Play waits until ${peeker.name} finishes peeking`} : {game, error};
+};
+
 /**
  * Game actions. Each receives the room id and the client's message,
  * and returns either the saved game or {error}.
@@ -139,7 +148,7 @@ export const gameActions = {
       return {error: `Player name "${playerName}" has already been taken`};
     }
 
-    data.player = {name: playerName, id: nanoid()};
+    data.player = {name: playerName, id: nanoid(), token: nanoid()};
     game.players.push(data.player);
 
     return game.save();
@@ -147,10 +156,10 @@ export const gameActions = {
 
   /** Deal the next round */
   async startGame(roomId, data) {
-    const game = await GameSchema.findOne({roomId});
+    const {game, error} = await findGame(roomId, data, 'player');
 
-    if (!game) {
-      return {error: `Game not found for room ${roomId}`};
+    if (error) {
+      return {error};
     }
     if (game.status === 'in_progress') {
       return {error: 'A round is already in progress'};
@@ -162,16 +171,22 @@ export const gameActions = {
       return {error: 'At least two players are needed'};
     }
 
-    const totalCards = Number(data.totalCards) || 4;
-    const faceUpCards = Math.min(Number(data.faceUpCards ?? 2) || 0, totalCards);
-    const round = {totalCards, faceUpCards};
-    const dealt = dealCards(game.players, shuffle(createDeck()), round);
 
-    if (dealt.error) {
-      return {error: dealt.error};
+    const decider = dealsNext(game);
+
+    if (data.player.id !== decider.id) {
+      return {error: `It is ${decider.name}’s turn to deal`};
     }
 
-    const {players, deck} = dealt;
+    const round = {totalCards: Number(data.totalCards ?? 4), faceUpCards: Number(data.faceUpCards ?? 2)};
+
+    if (!isValidDeal(round, game.players.length)) {
+      return {error: 'Invalid number of cards to deal'};
+    }
+
+    // Random ids, so a card's id doesn't give away its suit and value
+    const shuffled = shuffle(createDeck()).map((card) => ({...card, id: nanoid()}));
+    const {players, deck} = dealCards(game.players, shuffled, round);
     const discardCard = deck.shift();
     const dealer = nextDealer(game);
 
@@ -189,7 +204,7 @@ export const gameActions = {
   },
 
   async drawCard(roomId, data) {
-    const {game, error} = await findGame(roomId, data, 'player');
+    const {game, error} = await findGameInPlay(roomId, data, 'player');
     const turnError = error ? {error} : assertTurn(game, data.player.id);
 
     if (turnError) {
@@ -208,7 +223,7 @@ export const gameActions = {
   },
 
   async takeDiscard(roomId, data) {
-    const {game, error} = await findGame(roomId, data, 'player');
+    const {game, error} = await findGameInPlay(roomId, data, 'player');
     const turnError = error ? {error} : assertTurn(game, data.player.id);
 
     if (turnError) {
@@ -230,7 +245,7 @@ export const gameActions = {
    * A wrong guess is a penalty: the card stays and you draw another one.
    */
   async matchCard(roomId, data) {
-    const {game, error} = await findGame(roomId, data, 'player', 'card');
+    const {game, error} = await findGameInPlay(roomId, data, 'player', 'card');
 
     if (error) {
       return {error};
@@ -269,7 +284,7 @@ export const gameActions = {
     return game.save();
   },
 
-  /** Use one of the start-of-round peeks */
+  /** Use one of the start-of-round peeks; the card stays face up until flipBack */
   async flipCard(roomId, data) {
     const {game, error} = await findGame(roomId, data, 'player', 'card');
 
@@ -282,18 +297,36 @@ export const gameActions = {
     if (index < 0) {
       return {error: 'That card is not in your hand'};
     }
+    // A repeated click must not use up another peek
+    if (player.peeking.includes(data.card.id)) {
+      return game;
+    }
     if (!(player.canFlip > 0)) {
       return {error: 'You have no peeks left'};
     }
 
     player.canFlip -= 1;
+    player.peeking.push(data.card.id);
+
+    return game.save();
+  },
+
+  /** Turn a card you are peeking at face down again */
+  async flipBack(roomId, data) {
+    const {game, error} = await findGame(roomId, data, 'player', 'card');
+
+    if (error) {
+      return {error};
+    }
+
+    game.players.find((p) => p.id === data.player.id)?.peeking.pull(data.card.id);
 
     return game.save();
   },
 
   /** Resolve a held card: dump it or swap with a hand card */
   async playCard(roomId, data) {
-    const {game, error} = await findGame(roomId, data, 'player');
+    const {game, error} = await findGameInPlay(roomId, data, 'player');
     const {player, mode, card} = data;
 
     if (error) {
@@ -336,7 +369,7 @@ export const gameActions = {
 
   /** Discard held Jack from deck and blind-swap one own card with one opponent card */
   async useJack(roomId, data) {
-    const {game, error} = await findGame(roomId, data, 'player', 'myCard', 'theirPlayerId', 'theirCard');
+    const {game, error} = await findGameInPlay(roomId, data, 'player', 'myCard', 'theirPlayerId', 'theirCard');
     const {player, myCard, theirPlayerId, theirCard} = data;
     const holdError = error ? {error} : assertHolding(game, player.id, 'J');
 
@@ -365,9 +398,9 @@ export const gameActions = {
     return game.save();
   },
 
-  /** Discard held Queen from deck and peek at any one card (the client reveals it) */
+  /** Discard held Queen from deck and peek at any one card, face up until flipBack */
   async useQueen(roomId, data) {
-    const {game, error} = await findGame(roomId, data, 'player', 'theirPlayerId', 'theirCard');
+    const {game, error} = await findGameInPlay(roomId, data, 'player', 'theirPlayerId', 'theirCard');
     const {player, theirPlayerId, theirCard} = data;
     const holdError = error ? {error} : assertHolding(game, player.id, 'Q');
 
@@ -384,6 +417,7 @@ export const gameActions = {
     const held = game.inProcess.card;
 
     game.discardPile.unshift(held);
+    game.players.find((p) => p.id === player.id).peeking.push(theirCard.id);
     finishTurn(game, player, held);
 
     return game.save();
@@ -391,7 +425,7 @@ export const gameActions = {
 
   /** Knock twice after your turn — everyone else gets one more turn */
   async knock(roomId, data) {
-    const {game, error} = await findGame(roomId, data, 'player');
+    const {game, error} = await findGameInPlay(roomId, data, 'player');
     const {player} = data;
 
     if (error) {
@@ -451,6 +485,9 @@ export const gameActions = {
 
     if (error) {
       return {error};
+    }
+    if (data.player.id !== game.players[0].id) {
+      return {error: 'Only the Dutch Master can end the game'};
     }
     if (!['in_progress', 'round_over'].includes(game.status)) {
       return {error: 'This game is not being played'};

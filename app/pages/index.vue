@@ -57,17 +57,15 @@ const createGame = async() => {
   creating.value = true;
 
   try {
-    const {roomId, players} = await $fetch('/api/game', {
+    const {roomId, player: me} = await $fetch('/api/game', {
       method: 'POST',
       body: {
         player: {name: player.value},
         design: design.value,
       },
     });
-    const cookieOptions = {maxAge: 60 * 60 * 24};
 
-    useCookie(`${roomId}-CurrentPlayer`, cookieOptions).value = players[0];
-    useCookie(`${roomId}-IsOwner`, cookieOptions).value = true;
+    useCookie(`${roomId}-CurrentPlayer`, {maxAge: 60 * 60 * 24}).value = me;
     await navigateTo(`/game/${roomId}`);
   } finally {
     creating.value = false;

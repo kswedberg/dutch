@@ -2,9 +2,8 @@ import {GameSchema} from '../../models/game.schema.js';
 import {nanoid} from 'nanoid';
 
 /**
- * Creates a new game with the specified players
- * @param {Object} event - The H3 event object
- * @returns {Promise<Object>} The created game object with populated players
+ * Creates a new game, with the creator as its first player (the Dutch Master)
+ * @returns {Promise<{roomId: string, player: Object}>} the room, and the creator's id and secret token
  */
 export default defineEventHandler(async(event) => {
   const body = await readBody(event);
@@ -17,18 +16,13 @@ export default defineEventHandler(async(event) => {
     });
   }
 
-  const player = {name, id: nanoid()};
+  const player = {name, id: nanoid(), token: nanoid()};
   const design = typeof body.design === 'string' ? body.design : undefined;
-
-  // Create the game with the player references
   const game = await GameSchema.create({
     players: [player],
     rounds: [],
     design,
   });
 
-
-  // Return the game with populated player data
-
-  return game;
+  return {roomId: game.roomId, player};
 });

@@ -23,11 +23,13 @@
                 readonly
               >
               <div class="tooltip relative">
-                <span id="copyUrlTooltip" class="clipboard-tip hidden-tip">Copy to clipboard</span>
+                <span id="copyUrlTooltip" role="status" :class="['clipboard-tip', !copied && 'hidden-tip']">
+                  {{ copied ? 'Link copied!' : 'Copy to clipboard' }}
+                </span>
                 <button
+                  @click="copy(url)"
                   class="h-full flex gap-1 items-center"
                   type="button"
-                  :data-clipboard="url"
                   aria-describedby="copyUrlTooltip"
                 >
                   <svg class="w-4 h-4">
@@ -52,7 +54,8 @@ const props = defineProps({
   },
 });
 
-useClipboard();
+// legacy: also copies on plain-http addresses (e.g. a phone on the dev server), where the Clipboard API is unavailable
+const {copy, copied} = useClipboard({legacy: true, copiedDuring: 4000});
 
 const url = computed(() => {
   if (typeof window === 'undefined') {

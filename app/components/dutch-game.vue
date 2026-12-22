@@ -1,223 +1,159 @@
 <template>
   <div class="flex flex-col gap-4">
-    <p v-if="roundLabel" class="m-0 text-sm font-bold">{{ roundLabel }}</p>
+    <p class="m-0 text-sm font-bold">{{ roundLabel }}</p>
 
-    <section v-if="game.status !== 'in_progress'" class="flex flex-col gap-3">
-      <h2 class="m-0 text-xl font-bold">{{ resultTitle }}</h2>
+    <p
+      role="status"
+      :class="[
+        'm-0 rounded-md px-4 py-2 font-bold',
+        iAmPeeking || selecting || (isMyTurn && !peekers.length) ? 'bg-amber-300 text-amber-950' : 'bg-sky-100 text-sky-950',
+      ]"
+    >
+      {{ prompt }}
+    </p>
+    <p v-if="knocker" class="m-0 rounded-md bg-red-700 px-4 py-2 font-bold text-white">
+      {{ knocker.name }} knocked twice!
+      {{ game.turnsLeftAfterKnock }} {{ game.turnsLeftAfterKnock === 1 ? 'turn' : 'turns' }} left.
+    </p>
 
-      <table class="w-auto border-collapse text-left text-sm">
-        <caption class="text-left font-bold">Rounds</caption>
-        <thead>
-          <tr>
-            <th scope="col" class="pr-4">Round</th>
-            <th scope="col" class="pr-4">Dealer</th>
-            <th scope="col">Winner</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="(round, index) in game.rounds" :key="index">
-            <th scope="row" class="pr-4 font-normal">{{ index + 1 }}</th>
-            <td class="pr-4">{{ game.players[index % game.players.length].name }}</td>
-            <td>{{ nameOf(round.winner) || '—' }}</td>
-          </tr>
-        </tbody>
-      </table>
-      <p class="m-0">
-        <strong>Rounds won:</strong>
-        {{ winsList.map((p) => `${p.name} ${wins[p.id]}`).join(' · ') }}
-      </p>
-
-      <h3 class="m-0 text-base">Round {{ game.rounds.length }} hands</h3>
-      <ol class="m-0 flex list-none flex-col gap-3 p-0">
-        <li
-          v-for="player in standings"
-          :key="player.id"
-          class="flex flex-wrap items-center gap-3"
-        >
-          <span class="w-40 font-bold">
-            {{ player.name }}: {{ handScore(player.hand) }} pts
-          </span>
-          <span class="flex gap-1">
-            <dutch-card
-              v-for="card in player.hand"
-              :key="card.id"
-              :card="card"
-              :design="game.design"
-              face-up
-              class="w-12 sm:w-14"
-            />
-          </span>
-        </li>
-      </ol>
-
-      <div v-if="game.status === 'round_over'" class="flex flex-wrap items-center gap-2">
-        <template v-if="isTiebreak">
-          <template v-if="isOwner">
-            <button @click="dealNext" type="button">Play another round</button>
-            <button @click="send('endGame')" type="button" class="bg-gray-600">End in a draw</button>
-          </template>
-          <p v-else class="m-0">Tied! Waiting for the Dutch Master to choose a draw or another round…</p>
-        </template>
-        <button v-else-if="dealer.id === me?.id" @click="dealNext" type="button">
-          Deal round {{ game.rounds.length + 1 }}
-        </button>
-        <p v-else class="m-0">Waiting for {{ dealer.name }} to deal round {{ game.rounds.length + 1 }}…</p>
-      </div>
-      <nuxt-link v-else to="/">Start a new game</nuxt-link>
-    </section>
-
-    <template v-else>
-      <p
-        role="status"
+    <div class="flex flex-wrap gap-3">
+      <section
+        v-for="player in otherPlayers"
+        :key="player.id"
+        :aria-label="`${player.name}’s cards`"
         :class="[
-          'm-0 rounded-md px-4 py-2 font-bold',
-          isMyTurn || selecting ? 'bg-amber-300 text-amber-950' : 'bg-sky-100 text-sky-950',
+          'rounded-md border p-2',
+          player.id === whoseTurnId ? 'border-amber-400 ring-2 ring-amber-400' : 'border-border',
         ]"
       >
-        {{ prompt }}
-      </p>
-      <p v-if="knocker" class="m-0 rounded-md bg-red-700 px-4 py-2 font-bold text-white">
-        {{ knocker.name }} knocked twice!
-        {{ game.turnsLeftAfterKnock }} {{ game.turnsLeftAfterKnock === 1 ? 'turn' : 'turns' }} left.
-      </p>
-
-      <div class="flex flex-wrap gap-3">
-        <section
-          v-for="player in otherPlayers"
-          :key="player.id"
-          :aria-label="`${player.name}’s cards`"
-          :class="[
-            'rounded-md border p-2',
-            player.id === whoseTurnId ? 'border-amber-400 ring-2 ring-amber-400' : 'border-border',
-          ]"
-        >
-          <h3 class="m-0 text-sm font-bold">
-            {{ player.name }}
-            <span v-if="player.id === whoseTurnId" class="font-normal">· playing</span>
-            <span v-if="player.id === game.knockerId" class="font-normal">· knocked</span>
-          </h3>
-          <transition-group name="card" tag="div" class="mt-1 flex gap-1">
-            <dutch-card
-              v-for="card in player.hand"
-              @click="onOtherCardClick(player, card)"
-              :key="card.id"
-              :card="card"
-              :design="game.design"
-              :face-up="revealed.includes(card.id)"
-              :selectable="canPickOpponentCard && !card.gap"
-              class="w-12 sm:w-14"
-            />
-          </transition-group>
-        </section>
-      </div>
-
-      <div class="flex flex-wrap items-end gap-4">
-        <figure class="m-0 flex flex-col items-center gap-1">
+        <h3 class="m-0 text-sm font-bold">
+          {{ player.name }}
+          <span v-if="player.id === whoseTurnId" class="font-normal">· playing</span>
+          <span v-if="player.id === game.knockerId" class="font-normal">· knocked</span>
+        </h3>
+        <transition-group name="card" tag="div" class="mt-1 flex gap-1">
           <dutch-card
-            v-if="game.deck.length"
-            @click="drawCard"
-            :card="{}"
-            :design="game.design"
-            :selectable="canTakeCard"
-            class="w-20 sm:w-24"
-          />
-          <figcaption class="text-xs">Deck ({{ game.deck.length }})</figcaption>
-        </figure>
-        <figure class="m-0 flex flex-col items-center gap-1">
-          <transition name="card">
-            <dutch-card
-              v-if="topDiscard"
-              @click="takeDiscard"
-              :key="topDiscard.id"
-              :card="topDiscard"
-              :design="game.design"
-              :selectable="canTakeCard"
-              face-up
-              class="w-20 sm:w-24"
-            />
-          </transition>
-          <figcaption class="text-xs">Discard pile</figcaption>
-        </figure>
-        <figure v-if="game.inProcess?.card" class="m-0 flex flex-col items-center gap-1">
-          <transition name="card" appear>
-            <dutch-card
-              :card="game.inProcess.card"
-              :design="game.design"
-              :face-up="iAmHolding || !heldFromDeck"
-              class="w-20 -rotate-3 shadow-lg sm:w-24"
-            />
-          </transition>
-          <figcaption class="text-xs">{{ iAmHolding ? 'Your card' : `${holderName}’s card` }}</figcaption>
-        </figure>
-      </div>
-
-      <div class="flex min-h-10 flex-wrap gap-2">
-        <template v-if="iAmHolding && !selecting">
-          <button v-if="heldFromDeck" @click="dumpHeld" type="button">Discard it</button>
-          <button v-if="canUseJack" @click="selecting = 'jackMine'" type="button">Use Jack: blind swap</button>
-          <button v-if="canUseQueen" @click="selecting = 'queen'" type="button">Use Queen: peek at a card</button>
-        </template>
-        <button v-if="canMatch" @click="selecting = 'match'" type="button">
-          Match the {{ topDiscard.value }}
-        </button>
-        <button
-          v-if="canKnock"
-          @click="knock"
-          type="button"
-          class="bg-red-700"
-        >
-          Knock Knock
-        </button>
-        <button
-          v-if="selecting"
-          @click="cancelSelecting"
-          type="button"
-          class="bg-gray-600"
-        >
-          Cancel
-        </button>
-      </div>
-
-      <section v-if="me" aria-label="Your cards">
-        <h2 class="m-0 mb-2 text-base">Your cards</h2>
-        <p id="reorder-hint" class="sr-only">Drag a card (on a touch screen, press and hold it first), or press Alt and an arrow key, to move it.</p>
-        <transition-group
-          ref="handList"
-          name="card"
-          tag="ol"
-          class="m-0 flex list-none flex-wrap gap-2 p-0"
-        >
-          <li
-            v-for="(card, index) in hand"
-            @keydown.alt.left.prevent="moveCardByKey(index, index - 1)"
-            @keydown.alt.right.prevent="moveCardByKey(index, index + 1)"
+            v-for="card in player.hand"
+            @click="onOtherCardClick(player, card, $event)"
             :key="card.id"
-            :data-card-id="card.id"
-            :tabindex="canPickOwnCard && !card.gap ? undefined : 0"
-            class="rounded-md"
-            aria-describedby="reorder-hint"
-            aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
-          >
-            <dutch-card
-              @click="onHandClick(card)"
-              :card="card"
-              :design="game.design"
-              :face-up="revealed.includes(card.id)"
-              :selectable="canPickOwnCard && !card.gap"
-              :class="['w-20 sm:w-28', jackMyCard?.id === card.id && '-translate-y-2 ring-4 ring-sky-500']"
-            />
-          </li>
+            :card="card"
+            :design="game.design"
+            :face-up="isPeeking(card)"
+            :selectable="isPeeking(card) || (canPickOpponentCard && !card.gap)"
+            :class="['w-12 sm:w-14', isPeeking(card) && 'card-peeking']"
+          />
         </transition-group>
       </section>
-      <p v-else>You are watching this game.</p>
-    </template>
+    </div>
+
+    <div class="flex flex-wrap items-end gap-4">
+      <figure class="m-0 flex flex-col items-center gap-1">
+        <dutch-card
+          v-if="game.deck.length"
+          @click="drawCard"
+          :card="{}"
+          :design="game.design"
+          :selectable="canTakeCard"
+          class="w-20 sm:w-24"
+        />
+        <figcaption class="text-xs">Deck ({{ game.deck.length }})</figcaption>
+      </figure>
+      <figure class="m-0 flex flex-col items-center gap-1">
+        <transition name="card">
+          <dutch-card
+            v-if="topDiscard"
+            @click="takeDiscard"
+            :key="topDiscard.id"
+            :card="topDiscard"
+            :design="game.design"
+            :selectable="canTakeCard"
+            face-up
+            class="w-20 sm:w-24"
+          />
+        </transition>
+        <figcaption class="text-xs">Discard pile</figcaption>
+      </figure>
+      <figure v-if="game.inProcess?.card" class="m-0 flex flex-col items-center gap-1">
+        <transition name="card" appear>
+          <dutch-card
+            :card="game.inProcess.card"
+            :design="game.design"
+            :face-up="iAmHolding || !heldFromDeck"
+            class="w-20 -rotate-3 shadow-lg sm:w-24"
+          />
+        </transition>
+        <figcaption class="text-xs">{{ iAmHolding ? 'Your card' : `${holderName}’s card` }}</figcaption>
+      </figure>
+    </div>
+
+    <div class="flex min-h-10 flex-wrap gap-2">
+      <template v-if="iAmHolding && !selecting && !peekers.length">
+        <button v-if="heldFromDeck" @click="dumpHeld" type="button">Discard it</button>
+        <button v-if="canUseJack" @click="selecting = 'jackMine'" type="button">Use Jack: blind swap</button>
+        <button v-if="canUseQueen" @click="selecting = 'queen'" type="button">Use Queen: peek at a card</button>
+      </template>
+      <button v-if="canMatch" @click="selecting = 'match'" type="button">
+        Match the {{ topDiscard.value }}
+      </button>
+      <button
+        v-if="canKnock"
+        @click="knock"
+        type="button"
+        class="bg-red-700"
+      >
+        Knock Knock
+      </button>
+      <button
+        v-if="selecting"
+        @click="cancelSelecting"
+        type="button"
+        class="bg-gray-600"
+      >
+        Cancel
+      </button>
+    </div>
+
+    <section v-if="me" aria-label="Your cards">
+      <h2 class="m-0 mb-2 text-base">Your cards</h2>
+      <p id="reorder-hint" class="sr-only">Drag a card (on a touch screen, press and hold it first), or press Alt and an arrow key, to move it.</p>
+      <transition-group
+        ref="handList"
+        name="card"
+        tag="ol"
+        class="m-0 flex list-none flex-wrap gap-2 p-0"
+      >
+        <li
+          v-for="(card, index) in hand"
+          @keydown.alt.left.prevent="moveCardByKey(index, index - 1)"
+          @keydown.alt.right.prevent="moveCardByKey(index, index + 1)"
+          :key="card.id"
+          :data-card-id="card.id"
+          :tabindex="canClickOwn(card) ? undefined : 0"
+          class="rounded-md"
+          aria-describedby="reorder-hint"
+          aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
+        >
+          <dutch-card
+            @click="onHandClick(card, $event)"
+            :card="card"
+            :design="game.design"
+            :face-up="isPeeking(card)"
+            :selectable="canClickOwn(card)"
+            :class="[
+              'w-20 sm:w-28',
+              jackMyCard?.id === card.id && '-translate-y-2 ring-4 ring-sky-500',
+              isPeeking(card) && 'card-peeking',
+            ]"
+          />
+        </li>
+      </transition-group>
+    </section>
+    <p v-else>You are watching this game.</p>
   </div>
 </template>
 
 <script setup>
 import {dragAndDrop, tearDown} from '@formkit/drag-and-drop';
-
-const REVEAL_MS = 4000;
 
 const props = defineProps({
   game: {
@@ -228,10 +164,6 @@ const props = defineProps({
     type: Object,
     default: () => ({}),
   },
-  isOwner: {
-    type: [String, Boolean],
-    default: false,
-  },
 });
 
 const emit = defineEmits(['update']);
@@ -239,11 +171,15 @@ const emit = defineEmits(['update']);
 /** @type {Ref<null|'match'|'jackMine'|'jackTheirs'|'queen'>} what the next card click means */
 const selecting = ref(null);
 const jackMyCard = ref(null);
-const revealed = ref([]);
 
 const me = computed(() => props.game.players.find((p) => p.id === props.currentPlayer?.id));
 const otherPlayers = computed(() => props.game.players.filter((p) => p.id !== me.value?.id));
-const nameOf = (id) => props.game.players.find((p) => p.id === id)?.name;
+const nameOf = (id) => playerName(props.game, id);
+
+/** Players with a card turned face up to look at. Play waits for them; the server sends the face only to the peeker. */
+const peekers = computed(() => props.game.players.filter((p) => p.peeking.length));
+const iAmPeeking = computed(() => peekers.value.includes(me.value));
+const isPeeking = (card) => Boolean(me.value?.peeking.includes(card.id));
 
 const whoseTurnId = computed(() => currentPlayerId(props.game));
 const isMyTurn = computed(() => Boolean(me.value) && whoseTurnId.value === me.value.id);
@@ -260,13 +196,17 @@ const canUseQueen = computed(() => iAmHolding.value && heldFromDeck.value && hel
 const peeksLeft = computed(() => (iAmHolding.value ? 0 : me.value?.canFlip || 0));
 const knocker = computed(() => props.game.players.find((p) => p.id === props.game.knockerId));
 
-const canTakeCard = computed(() => isMyTurn.value && !holdingPlayerId.value && !selecting.value);
+const canTakeCard = computed(() => isMyTurn.value && !holdingPlayerId.value && !selecting.value && !peekers.value.length);
 const canMatch = computed(() => {
-  return Boolean(me.value?.hand.some((c) => !c.gap) && topDiscard.value) && !iAmHolding.value && !selecting.value;
+  return Boolean(me.value?.hand.some((c) => !c.gap) && topDiscard.value) &&
+    !iAmHolding.value &&
+    !selecting.value &&
+    !peekers.value.length;
 });
 const canKnock = computed(() => {
   return Boolean(me.value) &&
     !knocker.value &&
+    !peekers.value.length &&
     !holdingPlayerId.value &&
     props.game.turns.length > 1 &&
     props.game.turns.at(-1).playerId === me.value.id;
@@ -276,50 +216,24 @@ const canPickOwnCard = computed(() => {
     return selecting.value !== 'jackTheirs';
   }
 
-  return iAmHolding.value || peeksLeft.value > 0;
+  return (iAmHolding.value && !peekers.value.length) || peeksLeft.value > 0;
 });
+const canClickOwn = (card) => isPeeking(card) || (canPickOwnCard.value && !card.gap);
 const canPickOpponentCard = computed(() => ['jackTheirs', 'queen'].includes(selecting.value));
-
-const dealer = computed(() => nextDealer(props.game));
-const wins = computed(() => roundWins(props.game));
-const winsList = computed(() => [...props.game.players].sort((a, b) => wins.value[b.id] - wins.value[a.id]));
-// round_over always means every round so far has a winner, so this is a tie after everyone has dealt
-const isTiebreak = computed(() => props.game.rounds.length >= props.game.players.length);
-const standings = computed(() => {
-  return [...props.game.players].sort((a, b) => handScore(a.hand) - handScore(b.hand));
-});
 
 const roundLabel = computed(() => {
   const {rounds, players} = props.game;
-
-  if (props.game.status !== 'in_progress') {
-    return '';
-  }
   const of = rounds.length > players.length ? '(tiebreaker)' : `of ${players.length}`;
 
   return `Round ${rounds.length} ${of} · ${nameOf(props.game.turns[0]?.playerId)} dealt`;
 });
 
-const resultTitle = computed(() => {
-  const {rounds, players} = props.game;
-
-  if (props.game.status === 'round_over') {
-    return `${nameOf(rounds.at(-1)?.winner)} wins round ${rounds.length}!`;
-  }
-
-  const winnerId = gameWinnerId(props.game);
-
-  if (winnerId) {
-    return `${nameOf(winnerId)} wins the game!`;
-  }
-
-  return rounds.filter((r) => r.winner).length >= players.length ?
-    'The game ended in a draw.' :
-    'The Dutch Master ended the game.';
-});
-
 const prompt = computed(() => {
   const n = peeksLeft.value;
+
+  if (iAmPeeking.value) {
+    return 'Memorize! Click a face-up card again to turn it back over.';
+  }
 
   switch (selecting.value) {
     case 'match':
@@ -332,6 +246,9 @@ const prompt = computed(() => {
       return 'Queen: click any card to peek at it.';
   }
 
+  if (peekers.value.length && !n) {
+    return `Waiting for ${peekers.value.map((p) => p.name).join(' and ')} to finish peeking…`;
+  }
   if (!me.value) {
     return `Watching. It is ${nameOf(whoseTurnId.value)}’s turn.`;
   }
@@ -354,7 +271,7 @@ const prompt = computed(() => {
 });
 
 useHead({
-  title: () => (isMyTurn.value && props.game.status === 'in_progress' ? 'Your turn! · Dutch!' : 'Dutch!'),
+  title: () => (isMyTurn.value ? 'Your turn! · Dutch!' : 'Dutch!'),
 });
 
 const cancelSelecting = () => {
@@ -371,11 +288,8 @@ watch(iAmHolding, (holding) => {
   }
 });
 
-const reveal = async(cardId) => {
-  revealed.value.push(cardId);
-  await delay(REVEAL_MS);
-  revealed.value = revealed.value.filter((id) => id !== cardId);
-};
+// No Jack, Queen or match choice can go through while someone is peeking
+watch(() => peekers.value.length, (count) => count && cancelSelecting());
 
 const send = (action, data = {}) => {
   emit('update', {action, player: props.currentPlayer, ...data});
@@ -386,19 +300,24 @@ const takeDiscard = () => canTakeCard.value && send('takeDiscard');
 const dumpHeld = () => send('playCard', {mode: 'dump'});
 const knock = () => send('knock');
 
-const dealNext = () => {
-  const {totalCards, faceUpCards} = props.game.rounds.at(-1) || {};
-
-  send('startGame', {totalCards, faceUpCards});
-};
-
 const peekWithQueen = (player, card) => {
-  reveal(card.id);
   send('useQueen', {theirPlayerId: player.id, theirCard: card});
   cancelSelecting();
 };
 
-const onHandClick = (card) => {
+const flipBack = (card, event) => {
+  // The second click of a double click would hide the card before anyone could read it
+  if (event.detail < 2) {
+    send('flipBack', {card});
+  }
+};
+
+const onHandClick = (card, event) => {
+  if (isPeeking(card)) {
+    flipBack(card, event);
+
+    return;
+  }
   if (!canPickOwnCard.value || card.gap) {
     return;
   }
@@ -422,17 +341,18 @@ const onHandClick = (card) => {
 
   if (iAmHolding.value) {
     send('playCard', {mode: 'swap', card});
-  } else if (!revealed.value.includes(card.id)) {
-    reveal(card.id);
+  } else {
     send('flipCard', {card});
   }
 };
 
-const onOtherCardClick = (player, card) => {
+const onOtherCardClick = (player, card, event) => {
   if (card.gap) {
     return;
   }
-  if (selecting.value === 'queen') {
+  if (isPeeking(card)) {
+    flipBack(card, event);
+  } else if (selecting.value === 'queen') {
     peekWithQueen(player, card);
   } else if (selecting.value === 'jackTheirs') {
     send('useJack', {myCard: jackMyCard.value, theirPlayerId: player.id, theirCard: card});
@@ -486,7 +406,8 @@ watch(() => handList.value?.$el, (parent) => {
   onWatcherCleanup(() => tearDown(parent));
 }, {flush: 'post'});
 
-watch(() => idsOf(me.value?.hand || []).join(), async() => {
+// Peeking is part of the key because a card gains its face when peeked at and loses it when turned back
+watch(() => [...idsOf(me.value?.hand || []), ...me.value?.peeking || []].join(), async() => {
   hand.value = [...me.value?.hand || []];
   if (!refocusCardId) {
     return;

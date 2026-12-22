@@ -12,6 +12,19 @@ const setup = (game, currentPlayer = bob, props = {}) => {
   });
 };
 
+/** The game as the server sends it during a round: every hand face down */
+const faceDown = (game) => ({...game, players: game.players.map((p) => ({...p, hand: p.hand.map(({id}) => ({id}))}))});
+
+/** The game while `peeker` looks at one of `owner`'s cards, as the peeker sees it */
+const peekedBy = (game, peeker, owner, cardId) => ({
+  ...game,
+  players: game.players.map((p) => ({
+    ...p,
+    peeking: p.id === peeker.id ? [cardId] : [],
+    hand: p.id === owner.id ? p.hand.map((c) => (c.id === cardId ? cards(cardId)[0] : c)) : p.hand,
+  })),
+});
+
 const status = (screen) => screen.getByRole('status');
 const myCards = (screen) => screen.getByRole('region', {name: 'Your cards'});
 const cardsOf = (screen, player) => screen.getByRole('region', {name: `${player.name}’s cards`});
@@ -24,7 +37,7 @@ const lastSent = (screen) => sent(screen).at(-1);
 
 describe('dutch-game: start of a round', () => {
   it('lets you peek at your cards, without risking a match penalty', async() => {
-    const game = makeGame();
+    const game = faceDown(makeGame());
 
     game.players[1].canFlip = 2;
     const screen = await setup(game);
@@ -32,9 +45,34 @@ describe('dutch-game: start of a round', () => {
     await expect.element(status(screen)).toHaveTextContent('Memorize! Click 2 of your cards to peek at them.');
 
     await myCard(screen, 0).click();
+    expect(sent(screen)).toEqual([expect.objectContaining({action: 'flipCard', card: {id: 'clubs-3'}})]);
 
-    expect(sent(screen)).toEqual([expect.objectContaining({action: 'flipCard', card: expect.objectContaining({id: 'clubs-3'})})]);
+    // Only the server's reply says what the card is
+    await screen.rerender({game: peekedBy(game, bob, bob, 'clubs-3')});
     await expect.element(myCards(screen).getByText('3♣')).toBeInTheDocument();
+    await expect.element(status(screen)).toHaveTextContent('Memorize! Click a face-up card again to turn it back over.');
+    expect(getComputedStyle(myCard(screen, 0).element())).toMatchObject({animationName: 'card-nudge', animationDelay: '10s'});
+
+    await myCard(screen, 0).click();
+    expect(lastSent(screen)).toMatchObject({action: 'flipBack', card: {id: 'clubs-3'}});
+
+    await screen.rerender({game});
+    await expect.element(myCards(screen).getByText('3♣')).not.toBeInTheDocument();
+  });
+
+  it('keeps a peeked card up through a double click', async() => {
+    const screen = await setup(peekedBy(faceDown(makeGame()), bob, bob, 'clubs-3'));
+
+    await myCard(screen, 0).dblClick();
+    expect(sent(screen).filter(({action}) => action === 'flipBack')).toHaveLength(1);
+  });
+
+  it('holds up your turn while another player is peeking', async() => {
+    const screen = await setup(peekedBy(faceDown(makeGame()), ann, ann, 'hearts-2'));
+
+    await expect.element(status(screen)).toHaveTextContent('Waiting for Ann to finish peeking…');
+    await expect.element(cardsOf(screen, ann).getByText('2♥')).not.toBeInTheDocument();
+    expect(screen.getByRole('button').all()).toHaveLength(0);
   });
 
   it('keeps your cards inert once the peeks are used up', async() => {
@@ -103,7 +141,12 @@ describe('dutch-game: your turn', () => {
 
     await theirCard(screen, ann, 2).click();
     expect(lastSent(screen)).toMatchObject({action: 'useQueen', theirPlayerId: ann.id, theirCard: {id: 'clubs-9'}});
+
+    await screen.rerender({game: peekedBy(faceDown(makeGame()), bob, ann, 'clubs-9')});
     await expect.element(cardsOf(screen, ann).getByText('9♣')).toBeInTheDocument();
+
+    await theirCard(screen, ann, 0).click();
+    expect(lastSent(screen)).toMatchObject({action: 'flipBack', card: {id: 'clubs-9'}});
   });
 
   it('offers Knock Knock only right after a real turn of your own', async() => {
@@ -164,82 +207,6 @@ describe('dutch-game: other players', () => {
     await expect.element(status(screen)).toHaveTextContent('Watching. It is Bob’s turn.');
     await expect.element(screen.getByText('You are watching this game.')).toBeInTheDocument();
     await expect.element(screen.getByRole('button', {name: /Match/})).not.toBeInTheDocument();
-  });
-});
-
-describe('dutch-game: between rounds', () => {
-  const afterRound1 = () => makeGame({status: 'round_over', rounds: [{totalCards: 4, faceUpCards: 2, winner: bob.id}]});
-
-  it('shows the round winner, who dealt and won each round, and every hand face up', async() => {
-    const screen = await setup(afterRound1());
-
-    await expect.element(screen.getByRole('heading', {name: 'Bob wins round 1!'})).toBeInTheDocument();
-    await expect.element(screen.getByRole('row', {name: '1 Ann Bob'})).toBeInTheDocument();
-    await expect.element(screen.getByText(/Rounds won:\s*Bob 1 · Ann 0/)).toBeInTheDocument();
-
-    const hands = screen.getByRole('listitem');
-
-    await expect.element(hands.first()).toMatchTextContent('Bob: 18 pts');
-    await expect.element(hands.nth(1)).toMatchTextContent('Ann: 26 pts');
-    await expect.element(screen.getByText('K♦')).toBeInTheDocument();
-  });
-
-  it('lets the next dealer deal the next round with the same settings', async() => {
-    const screen = await setup(afterRound1(), bob);
-
-    await screen.getByRole('button', {name: 'Deal round 2'}).click();
-    expect(lastSent(screen)).toMatchObject({action: 'startGame', totalCards: 4, faceUpCards: 2});
-  });
-
-  it('tells everyone else who deals next', async() => {
-    const screen = await setup(afterRound1(), ann, {isOwner: true});
-
-    await expect.element(screen.getByText('Waiting for Bob to deal round 2…')).toBeInTheDocument();
-    await expect.element(screen.getByRole('button', {name: 'Deal round 2'})).not.toBeInTheDocument();
-  });
-});
-
-describe('dutch-game: a tie after everyone has dealt', () => {
-  const tied = () => makeGame({status: 'round_over', rounds: [{winner: ann.id}, {totalCards: 4, faceUpCards: 2, winner: bob.id}]});
-
-  it('lets the Dutch Master play another round or end in a draw', async() => {
-    const screen = await setup(tied(), ann, {isOwner: true});
-
-    await screen.getByRole('button', {name: 'Play another round'}).click();
-    expect(lastSent(screen)).toMatchObject({action: 'startGame', totalCards: 4, faceUpCards: 2});
-
-    await screen.getByRole('button', {name: 'End in a draw'}).click();
-    expect(lastSent(screen)).toMatchObject({action: 'endGame', player: ann});
-  });
-
-  it('tells everyone else to wait for the Dutch Master', async() => {
-    const screen = await setup(tied(), bob);
-
-    await expect.element(screen.getByText(/Tied! Waiting for the Dutch Master/)).toBeInTheDocument();
-    await expect.element(screen.getByRole('button', {name: 'Play another round'})).not.toBeInTheDocument();
-  });
-});
-
-describe('dutch-game: game over', () => {
-  const over = (...winners) => makeGame({status: 'completed', rounds: winners.map((winner) => ({winner}))});
-
-  it('names the player who won the most rounds', async() => {
-    const screen = await setup(over(bob.id, bob.id), ann, {isOwner: true});
-
-    await expect.element(screen.getByRole('heading', {name: 'Bob wins the game!'})).toBeInTheDocument();
-    await expect.element(screen.getByRole('link', {name: 'Start a new game'})).toBeInTheDocument();
-  });
-
-  it('reports a draw', async() => {
-    const screen = await setup(over(ann.id, bob.id));
-
-    await expect.element(screen.getByRole('heading', {name: 'The game ended in a draw.'})).toBeInTheDocument();
-  });
-
-  it('reports a game the Dutch Master quit early', async() => {
-    const screen = await setup(over(bob.id, undefined));
-
-    await expect.element(screen.getByRole('heading', {name: 'The Dutch Master ended the game.'})).toBeInTheDocument();
   });
 });
 

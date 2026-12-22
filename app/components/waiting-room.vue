@@ -14,8 +14,8 @@
             type="number"
             min="2"
             autocomplete="off"
-            :max="maxCardsPerPlayer"
-            :placeholder="`2-${maxCardsPerPlayer}`"
+            :max="maxCards"
+            :placeholder="`2-${maxCards}`"
           >
         </div>
         <div>
@@ -105,21 +105,13 @@ const joinGame = () => {
 
 const totalCardsInput = useTemplateRef('totalCardsInput');
 const faceUpCardsInput = useTemplateRef('faceUpCardsInput');
-const maxCardsPerPlayer = computed(() => {
-  let max = 0;
-
-  while (52 - (props.game.players.length * max) > 20) {
-    max++;
-  }
-
-  return max;
-});
+const maxCards = computed(() => maxCardsPerPlayer(props.game.players.length));
 
 const constraints = {
   totalCards() {
-    const pass = totalCards.value >= 2 && totalCards.value <= maxCardsPerPlayer.value;
+    const pass = totalCards.value >= 2 && totalCards.value <= maxCards.value;
 
-    totalCardsInput.value.setCustomValidity(pass ? '' : `Total cards must be between 2 and ${maxCardsPerPlayer.value}`);
+    totalCardsInput.value.setCustomValidity(pass ? '' : `Total cards must be between 2 and ${maxCards.value}`);
 
     return pass;
   },

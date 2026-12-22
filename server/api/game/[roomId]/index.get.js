@@ -10,5 +10,6 @@ export default defineEventHandler(async(event) => {
     });
   }
 
-  return game;
+  // As someone watching would see it; players get their own view when their socket says hello
+  return viewFor(game);
 });

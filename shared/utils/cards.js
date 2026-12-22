@@ -107,3 +107,18 @@ export const gameWinnerId = (game) => {
 
   return first[1] > (second?.[1] ?? -1) ? first[0] : null;
 };
+
+/** @returns {string|undefined} the name of the player with this id */
+export const playerName = (game, id) => game.players.find((p) => p.id === id)?.name;
+
+/** Who starts the next round: the next dealer, or the Dutch Master deciding a tiebreaker once everyone has dealt */
+export const dealsNext = (game) => (game.rounds.length >= game.players.length ? game.players[0] : nextDealer(game));
+
+/** Most cards each player can get while leaving no more than 20 in the deck */
+export const maxCardsPerPlayer = (playerCount) => Math.ceil(32 / playerCount);
+
+export const isValidDeal = ({totalCards, faceUpCards}, playerCount) => {
+  return Number.isInteger(totalCards) && Number.isInteger(faceUpCards) &&
+    totalCards >= 2 && totalCards <= maxCardsPerPlayer(playerCount) &&
+    faceUpCards >= 0 && faceUpCards <= totalCards;
+};

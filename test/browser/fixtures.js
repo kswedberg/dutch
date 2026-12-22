@@ -16,8 +16,8 @@ export const makeGame = (overrides = {}) => ({
   status: 'in_progress',
   design: 'waves',
   players: [
-    {...ann, canFlip: 0, hand: cards('hearts-2', 'spades-5', 'clubs-9', 'diamonds-K')},
-    {...bob, canFlip: 0, hand: cards('clubs-3', 'hearts-5', 'spades-J', 'hearts-K')},
+    {...ann, canFlip: 0, peeking: [], hand: cards('hearts-2', 'spades-5', 'clubs-9', 'diamonds-K')},
+    {...bob, canFlip: 0, peeking: [], hand: cards('clubs-3', 'hearts-5', 'spades-J', 'hearts-K')},
   ],
   deck: cards('clubs-J', 'hearts-Q', 'diamonds-4'),
   discardPile: cards('diamonds-5'),

@@ -31,6 +31,25 @@
   .card-enter-active {
     animation: card-drop 0.5s ease-out;
   }
+
+  /* After 10 seconds face up, and every 10 seconds after that, shake to say "turn me back over" */
+  .card-peeking {
+    animation: card-nudge 10s 10s infinite;
+  }
+}
+
+@keyframes card-nudge {
+  0%, 6%, 100% {
+    transform: none;
+  }
+
+  1%, 3%, 5% {
+    transform: translateX(-3px);
+  }
+
+  2%, 4% {
+    transform: translateX(3px);
+  }
 }
 
 @keyframes card-drop {
