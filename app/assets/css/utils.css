@@ -22,6 +22,11 @@
   }
 }
 
+/* A replaced card goes at once: Vue would keep it beside its replacement for the length of its CSS transition, making the page jump */
+.card-leave-active {
+  display: none;
+}
+
 /* Cards: <transition(-group) name="card">. A card dropped into place flashes where it landed; moved cards slide. */
 @media (prefers-reduced-motion: no-preference) {
   .card-move {

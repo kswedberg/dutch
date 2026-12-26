@@ -315,6 +315,20 @@ describe('dutch-game: animations', () => {
     expect(cardElements(cardsOf(screen, bob))[1].className).not.toContain('card-enter-active');
   });
 
+  it('doesn’t change height while one card replaces another, which would flash a scrollbar', async() => {
+    const game = makeGame();
+    const screen = await setup(game);
+    const heights = () => [
+      screen.getByRole('figure').filter({hasText: 'Discard pile'}).element().offsetHeight,
+      myCards(screen).element().offsetHeight,
+    ];
+    const before = heights();
+    const players = [game.players[0], {...game.players[1], hand: cards('clubs-3', 'hearts-5', 'clubs-7', 'hearts-K')}];
+
+    await screen.rerender({game: {...game, players, discardPile: cards('spades-J', 'diamonds-5')}});
+    expect(heights()).toEqual(before);
+  });
+
   it('animates the new top of the discard pile', async() => {
     const game = makeGame();
     const screen = await setup(game, ann);
