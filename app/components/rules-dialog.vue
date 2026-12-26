@@ -31,7 +31,7 @@
         Peek at that many of your cards, then remember them and where they are:
         that is the only time you get to see your own cards (unless you use a Queen).
         A card you peek at stays face up, for your eyes only, until you click it again,
-        and nobody can play until every card is face down.
+        and the first turn can’t begin until everyone has used all their peeks and every card is face down.
       </p>
       <p>
         You can rearrange your cards at any time by dragging them (on a touch screen, press and hold first; or use Alt and an arrow key),
@@ -43,9 +43,10 @@
       <ul>
         <li>A card from the deck: discard it, or swap it for one of your cards. The card you replace goes face up on the discard pile.</li>
         <li>A card from the discard pile must replace one of your cards.</li>
-        <li>A <strong>Jack</strong> from the deck can be used to swap one of your cards with another player’s card, without looking at either.</li>
-        <li>A <strong>Queen</strong> from the deck can be used to peek at any one card, yours or another player’s.</li>
+        <li>If you discard a <strong>Jack</strong>, you may swap one of your cards with another player’s card, without looking at either.</li>
+        <li>If you discard a <strong>Queen</strong>, you may peek at any one card, yours or another player’s.</li>
       </ul>
+      <p>It doesn’t matter whether the Jack or Queen was just drawn or came from your hand, but one you get rid of by matching doesn’t count.</p>
 
       <h3>Matching</h3>
       <p>

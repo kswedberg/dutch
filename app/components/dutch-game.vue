@@ -6,7 +6,7 @@
       role="status"
       :class="[
         'm-0 rounded-md px-4 py-2 font-bold',
-        iAmPeeking || selecting || (isMyTurn && !peekers.length) ? 'bg-amber-300 text-amber-950' : 'bg-sky-100 text-sky-950',
+        iAmPeeking || peeksLeft || selecting || (isMyTurn && !peekers.length) ? 'bg-amber-300 text-amber-950' : 'bg-sky-100 text-sky-950',
       ]"
     >
       {{ prompt }}
@@ -73,7 +73,7 @@
         </transition>
         <figcaption class="text-xs">Discard pile</figcaption>
       </figure>
-      <figure v-if="game.inProcess?.card" class="m-0 flex flex-col items-center gap-1">
+      <figure v-if="game.inProcess?.card && !game.inProcess.discarded" class="m-0 flex flex-col items-center gap-1">
         <transition name="card" appear>
           <dutch-card
             :card="game.inProcess.card"
@@ -89,8 +89,11 @@
     <div class="flex min-h-10 flex-wrap gap-2">
       <template v-if="iAmHolding && !selecting && !peekers.length">
         <button v-if="heldFromDeck" @click="dumpHeld" type="button">Discard it</button>
-        <button v-if="canUseJack" @click="selecting = 'jackMine'" type="button">Use Jack: blind swap</button>
-        <button v-if="canUseQueen" @click="selecting = 'queen'" type="button">Use Queen: peek at a card</button>
+      </template>
+      <template v-if="myPower && !selecting && !peekers.length">
+        <button v-if="myPower === 'J'" @click="selecting = 'jackMine'" type="button">Use Jack: blind swap</button>
+        <button v-else @click="selecting = 'queen'" type="button">Use Queen: peek at a card</button>
+        <button @click="send('skipPower')" type="button" class="bg-gray-600">Skip</button>
       </template>
       <button v-if="canMatch" @click="selecting = 'match'" type="button">
         Match the {{ topDiscard.value }}
@@ -176,9 +179,9 @@ const me = computed(() => props.game.players.find((p) => p.id === props.currentP
 const otherPlayers = computed(() => props.game.players.filter((p) => p.id !== me.value?.id));
 const nameOf = (id) => playerName(props.game, id);
 
-/** Players with a card turned face up to look at. Play waits for them; the server sends the face only to the peeker. */
-const peekers = computed(() => props.game.players.filter((p) => p.peeking.length));
-const iAmPeeking = computed(() => peekers.value.includes(me.value));
+/** Play waits for these players. The server sends the face of a peeked-at card only to the peeker. */
+const peekers = computed(() => playersPeeking(props.game));
+const iAmPeeking = computed(() => Boolean(me.value?.peeking.length));
 const isPeeking = (card) => Boolean(me.value?.peeking.includes(card.id));
 
 const whoseTurnId = computed(() => currentPlayerId(props.game));
@@ -186,20 +189,20 @@ const isMyTurn = computed(() => Boolean(me.value) && whoseTurnId.value === me.va
 const topDiscard = computed(() => props.game.discardPile[0]);
 
 const holdingPlayerId = computed(() => props.game.inProcess?.playerId);
-const iAmHolding = computed(() => Boolean(me.value) && holdingPlayerId.value === me.value.id);
+const iAmDeciding = computed(() => Boolean(me.value) && holdingPlayerId.value === me.value.id);
+const iAmHolding = computed(() => iAmDeciding.value && !props.game.inProcess.discarded);
+/** 'J' or 'Q' while I may use the one I just discarded */
+const myPower = computed(() => (iAmDeciding.value && props.game.inProcess.discarded ? props.game.inProcess.card.value : null));
 const holderName = computed(() => nameOf(holdingPlayerId.value));
 const heldFromDeck = computed(() => Boolean(props.game.inProcess?.fromDeck));
-const heldValue = computed(() => props.game.inProcess?.card?.value);
-const canUseJack = computed(() => iAmHolding.value && heldFromDeck.value && heldValue.value === 'J');
-const canUseQueen = computed(() => iAmHolding.value && heldFromDeck.value && heldValue.value === 'Q');
 
-const peeksLeft = computed(() => (iAmHolding.value ? 0 : me.value?.canFlip || 0));
+const peeksLeft = computed(() => me.value?.canFlip || 0);
 const knocker = computed(() => props.game.players.find((p) => p.id === props.game.knockerId));
 
 const canTakeCard = computed(() => isMyTurn.value && !holdingPlayerId.value && !selecting.value && !peekers.value.length);
 const canMatch = computed(() => {
   return Boolean(me.value?.hand.some((c) => !c.gap) && topDiscard.value) &&
-    !iAmHolding.value &&
+    !iAmDeciding.value &&
     !selecting.value &&
     !peekers.value.length;
 });
@@ -246,19 +249,24 @@ const prompt = computed(() => {
       return 'Queen: click any card to peek at it.';
   }
 
-  if (peekers.value.length && !n) {
+  if (n) {
+    return `Memorize! Click ${n} of your cards to peek at ${n === 1 ? 'it' : 'them'}.`;
+  }
+  if (peekers.value.length) {
     return `Waiting for ${peekers.value.map((p) => p.name).join(' and ')} to finish peeking…`;
   }
   if (!me.value) {
     return `Watching. It is ${nameOf(whoseTurnId.value)}’s turn.`;
   }
+  if (myPower.value) {
+    return myPower.value === 'J' ?
+      'You discarded a Jack: swap one of your cards with another player’s, or skip.' :
+      'You discarded a Queen: peek at any one card, or skip.';
+  }
   if (iAmHolding.value) {
     return heldFromDeck.value ?
       'Click one of your cards to swap it for this one, or discard it.' :
       'Click one of your cards to replace it with this one.';
-  }
-  if (n) {
-    return `Memorize! Click ${n} of your cards to peek at ${n === 1 ? 'it' : 'them'}.`;
   }
   if (isMyTurn.value) {
     return 'Your turn! Draw from the deck or take the top discard.';
@@ -282,8 +290,8 @@ const cancelSelecting = () => {
 onKeyStroke('Escape', cancelSelecting);
 
 // A finished turn (or a new round) ends any pending Jack/Queen choice
-watch(iAmHolding, (holding) => {
-  if (!holding && selecting.value !== 'match') {
+watch(myPower, (power) => {
+  if (!power && selecting.value !== 'match') {
     cancelSelecting();
   }
 });
@@ -339,10 +347,10 @@ const onHandClick = (card, event) => {
       return;
   }
 
-  if (iAmHolding.value) {
-    send('playCard', {mode: 'swap', card});
-  } else {
+  if (peeksLeft.value) {
     send('flipCard', {card});
+  } else {
+    send('playCard', {mode: 'swap', card});
   }
 };
 

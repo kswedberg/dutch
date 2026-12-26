@@ -75,6 +75,16 @@ describe('dutch-game: start of a round', () => {
     expect(screen.getByRole('button').all()).toHaveLength(0);
   });
 
+  it('holds up your turn until everyone has used their peeks', async() => {
+    const game = faceDown(makeGame());
+
+    game.players[0].canFlip = 1;
+    const screen = await setup(game);
+
+    await expect.element(status(screen)).toHaveTextContent('Waiting for Ann to finish peeking…');
+    expect(screen.getByRole('button').all()).toHaveLength(0);
+  });
+
   it('keeps your cards inert once the peeks are used up', async() => {
     const screen = await setup(makeGame());
 
@@ -115,7 +125,7 @@ describe('dutch-game: your turn', () => {
   });
 
   it('uses a Jack to blind-swap with an opponent', async() => {
-    const screen = await setup(makeGame({inProcess: {playerId: bob.id, fromDeck: true, card: cards('clubs-J')[0]}}));
+    const screen = await setup(makeGame({inProcess: {playerId: bob.id, discarded: true, card: cards('clubs-J')[0]}}));
 
     await screen.getByRole('button', {name: 'Use Jack: blind swap'}).click();
     await expect.element(status(screen)).toHaveTextContent('Jack: pick one of your cards to give away.');
@@ -134,7 +144,7 @@ describe('dutch-game: your turn', () => {
   });
 
   it('uses a Queen to peek at any player’s card', async() => {
-    const screen = await setup(makeGame({inProcess: {playerId: bob.id, fromDeck: true, card: cards('hearts-Q')[0]}}));
+    const screen = await setup(makeGame({inProcess: {playerId: bob.id, discarded: true, card: cards('hearts-Q')[0]}}));
 
     await screen.getByRole('button', {name: 'Use Queen: peek at a card'}).click();
     await expect.element(status(screen)).toHaveTextContent('Queen: click any card to peek at it.');
@@ -147,6 +157,17 @@ describe('dutch-game: your turn', () => {
 
     await theirCard(screen, ann, 0).click();
     expect(lastSent(screen)).toMatchObject({action: 'flipBack', card: {id: 'clubs-9'}});
+  });
+
+  it('can skip a discarded Jack or Queen, and nothing else until then', async() => {
+    const screen = await setup(makeGame({inProcess: {playerId: bob.id, discarded: true, card: cards('hearts-Q')[0]}}));
+
+    await expect.element(status(screen)).toHaveTextContent('You discarded a Queen: peek at any one card, or skip.');
+    await expect.element(myCards(screen).getByRole('button')).not.toBeInTheDocument();
+    await expect.element(screen.getByRole('button', {name: 'Discard it'})).not.toBeInTheDocument();
+
+    await screen.getByRole('button', {name: 'Skip'}).click();
+    expect(lastSent(screen)).toMatchObject({action: 'skipPower', player: bob});
   });
 
   it('offers Knock Knock only right after a real turn of your own', async() => {

@@ -34,11 +34,14 @@ const card = {
  * @typedef {Object} InProcess
  * @property {string} playerId - The id of the player who is in process
  * @property {Card} card - The card that the player is in process of playing
+ * @property {boolean} fromDeck - Whether they drew it from the deck
+ * @property {boolean} discarded - The card is a Jack or Queen they discarded, and they have yet to use or skip its power
  */
 const inProcess = {
   playerId: {type: String},
   card: card,
   fromDeck: {type: Boolean},
+  discarded: {type: Boolean},
 };
 
 /**

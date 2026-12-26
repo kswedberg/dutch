@@ -140,12 +140,13 @@ describe('playCard', () => {
   beforeEach(() => seed());
 
   it('discards a drawn card and records the turn', async() => {
+    seed({deck: cards('diamonds-4', 'clubs-7')});
     await play('drawCard', {player: bob});
     const game = await play('playCard', {player: bob, mode: 'dump'});
 
     expect(game.inProcess).toBeUndefined();
-    expect(game.discardPile[0].id).toBe('clubs-J');
-    expect(game.turns.at(-1)).toMatchObject({playerId: bob.id, card: {id: 'clubs-J'}});
+    expect(game.discardPile[0].id).toBe('diamonds-4');
+    expect(game.turns.at(-1)).toMatchObject({playerId: bob.id, card: {id: 'diamonds-4'}});
     expect(currentPlayerId(game)).toBe(ann.id);
   });
 
@@ -210,7 +211,15 @@ describe('matchCard', () => {
 });
 
 describe('flipCard', () => {
-  beforeEach(() => seed());
+  beforeEach(() => {
+    seed();
+    const game = saved();
+
+    game.players.forEach((p) => {
+      p.canFlip = 2;
+    });
+    store(game);
+  });
 
   it('uses up the start-of-round peeks', async() => {
     expect((await play('flipCard', {player: bob, card: {id: 'clubs-3'}})).players[1].canFlip).toBe(1);
@@ -223,10 +232,30 @@ describe('flipCard', () => {
     expect((await play('flipCard', {player: bob, card: {id: 'clubs-3'}})).players[1]).toMatchObject({canFlip: 1, peeking: ['clubs-3']});
   });
 
+  it('holds up the first turn until everyone has used all their peeks', async() => {
+    const peek = async(player, id) => {
+      await play('flipCard', {player, card: {id}});
+      await play('flipBack', {player, card: {id}});
+    };
+
+    await peek(bob, 'clubs-3');
+    await peek(bob, 'hearts-5');
+    await peek(ann, 'hearts-2');
+    expect(await play('drawCard', {player: bob})).toEqual({error: 'Play waits until Ann finishes peeking'});
+
+    await peek(ann, 'spades-5');
+    expect((await play('drawCard', {player: bob})).inProcess.playerId).toBe(bob.id);
+  });
+
   it('holds up play, but not other peeks, until every card is turned back over', async() => {
     const waiting = {error: 'Play waits until Ann finishes peeking'};
     const card = {id: 'hearts-2'};
+    const game = saved();
 
+    game.players.forEach((p) => {
+      p.canFlip = 1;
+    });
+    store(game);
     await play('flipCard', {player: ann, card});
     expect(await play('drawCard', {player: bob})).toEqual(waiting);
     expect(await play('takeDiscard', {player: bob})).toEqual(waiting);
@@ -256,6 +285,7 @@ describe('useJack', () => {
 
   it('blind-swaps one of your cards with an opponent’s and ends the turn', async() => {
     await play('drawCard', {player: bob});
+    await play('playCard', {player: bob, mode: 'dump'});
     const game = await play('useJack', swap);
 
     expect(hand(game, bob)[0]).toBe('spades-5');
@@ -264,14 +294,25 @@ describe('useJack', () => {
     expect(game.turns.at(-1)).toMatchObject({playerId: bob.id, card: {id: 'clubs-J'}});
   });
 
-  it('only works with a Jack drawn from the deck', async() => {
-    seed({discardPile: cards('diamonds-J')});
-    await play('takeDiscard', {player: bob});
-    expect((await play('useJack', swap)).error).toMatch(/Jack drawn from the deck/);
+  it('works with a Jack swapped out of your hand', async() => {
+    seed({deck: cards('diamonds-4', 'clubs-7')});
+    await play('drawCard', {player: bob});
+    await play('playCard', {player: bob, mode: 'swap', card: {id: 'spades-J'}});
+    const game = await play('useJack', swap);
+
+    expect(hand(game, bob)).toEqual(['spades-5', 'hearts-5', 'diamonds-4', 'hearts-K']);
+    expect(game.turns.at(-1)).toMatchObject({playerId: bob.id, card: {id: 'spades-J'}});
+    expect(game.inProcess).toBeUndefined();
+  });
+
+  it('only works once the Jack is discarded', async() => {
+    await play('drawCard', {player: bob});
+    expect((await play('useJack', swap)).error).toMatch(/just discarded a Jack/);
   });
 
   it('must swap with another player', async() => {
     await play('drawCard', {player: bob});
+    await play('playCard', {player: bob, mode: 'dump'});
     expect((await play('useJack', {...swap, theirPlayerId: bob.id, theirCard: {id: 'hearts-5'}})).error).toMatch(/another player/);
   });
 });
@@ -281,6 +322,7 @@ describe('useQueen', () => {
 
   it('discards the Queen and ends the turn', async() => {
     await play('drawCard', {player: bob});
+    await play('playCard', {player: bob, mode: 'dump'});
     const game = await play('useQueen', {player: bob, theirPlayerId: ann.id, theirCard: {id: 'clubs-9'}});
 
     expect(game.discardPile[0].id).toBe('hearts-Q');
@@ -291,21 +333,62 @@ describe('useQueen', () => {
 
   it('can peek at your own card', async() => {
     await play('drawCard', {player: bob});
+    await play('playCard', {player: bob, mode: 'dump'});
     const game = await play('useQueen', {player: bob, theirPlayerId: bob.id, theirCard: {id: 'spades-J'}});
 
     expect(game.discardPile[0].id).toBe('hearts-Q');
     expect(currentPlayerId(game)).toBe(ann.id);
   });
 
-  it('rejects any other held card', async() => {
+  it('rejects any other discard', async() => {
     seed();
     await play('drawCard', {player: bob});
-    expect((await play('useQueen', {player: bob, theirPlayerId: ann.id, theirCard: {id: 'clubs-9'}})).error).toMatch(/Queen drawn from the deck/);
+    await play('playCard', {player: bob, mode: 'dump'});
+    expect((await play('useQueen', {player: bob, theirPlayerId: ann.id, theirCard: {id: 'clubs-9'}})).error).toMatch(/just discarded a Queen/);
+  });
+});
+
+describe('a discarded Jack or Queen', () => {
+  beforeEach(async() => {
+    seed();
+    await play('drawCard', {player: bob});
+    await play('playCard', {player: bob, mode: 'dump'});
+  });
+
+  it('keeps the turn open until its power is used or skipped', async() => {
+    expect(saved()).toMatchObject({inProcess: {playerId: bob.id, card: {id: 'clubs-J'}, discarded: true}});
+    expect(saved().turns).toHaveLength(1);
+    expect((await play('drawCard', {player: ann})).error).toBeTruthy();
+    expect((await play('knock', {player: ann})).error).toBeTruthy();
+    expect(await play('playCard', {player: bob, mode: 'dump'})).toEqual({error: 'You are not holding a card'});
+    expect((await play('skipPower', {player: ann})).error).toMatch(/no Jack or Queen/);
+
+    const game = await play('skipPower', {player: bob});
+
+    expect(game.inProcess).toBeUndefined();
+    expect(game.discardPile.map((c) => c.id)).toEqual(['clubs-J', 'diamonds-5']);
+    expect(game.turns.at(-1)).toMatchObject({playerId: bob.id, card: {id: 'clubs-J'}});
+    expect(currentPlayerId(game)).toBe(ann.id);
+  });
+
+  it('ends the round only after the last player’s power is resolved', async() => {
+    seed({knockerId: ann.id, turnsLeftAfterKnock: 1});
+    await play('drawCard', {player: bob});
+    expect((await play('playCard', {player: bob, mode: 'dump'})).status).toBe('in_progress');
+    expect((await play('skipPower', {player: bob})).status).toBe('round_over');
+  });
+
+  it('has no power when it was matched', async() => {
+    seed({discardPile: cards('diamonds-J')});
+    const game = await play('matchCard', {player: bob, card: {id: 'spades-J'}});
+
+    expect(game.discardPile[0].id).toBe('spades-J');
+    expect(game.inProcess).toBeUndefined();
   });
 });
 
 describe('knock', () => {
-  beforeEach(() => seed());
+  beforeEach(() => seed({deck: cards('diamonds-4', 'clubs-7', 'spades-8')}));
 
   it('is not allowed before taking a real turn', async() => {
     expect((await play('knock', {player: ann})).error).toMatch(/right after your turn/);
@@ -345,10 +428,11 @@ describe('rounds and the game winner', () => {
 
     return play('playCard', {player: ann, mode: 'dump'});
   };
-  const roundTwo = (firstWinner) => seed({rounds: [{winner: firstWinner}, {totalCards: 4, faceUpCards: 2}]});
+  const deck = cards('diamonds-4', 'clubs-7');
+  const roundTwo = (firstWinner) => seed({deck, rounds: [{winner: firstWinner}, {totalCards: 4, faceUpCards: 2}]});
 
   it('keeps playing until every player has dealt', async() => {
-    seed();
+    seed({deck});
     expect((await playRoundWonByBob()).status).toBe('round_over');
   });
 
@@ -410,6 +494,7 @@ describe('gaps left by matched cards', () => {
       {...bob, hand: [{id: 'gap-1', gap: true}]},
     ]});
     await play('drawCard', {player: ann});
+    await play('playCard', {player: ann, mode: 'dump'});
     expect(await play('useJack', {player: ann, myCard: {id: 'hearts-2'}, theirPlayerId: bob.id, theirCard: gap})).toEqual({error: 'Invalid cards for Jack swap'});
   });
 });

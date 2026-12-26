@@ -21,7 +21,7 @@ Get the lowest total count of cards or score of your hand compared to other play
 
 The Dutch Master decides how many cards each player will start with and how many they can look at once before the game starts. When all players are ready, The Dutch Master will deal the cards to the players.
 
-Each player gets to look at the number of cards the Dutch Master has decided; place them back face down along with the other unknown cards in any order and try to remember them and their positions. This is the ONLY time players get to look at the cards, except when they discard a Queen.
+Each player gets to look at the number of cards the Dutch Master has decided; place them back face down along with the other unknown cards in any order and try to remember them and their positions. This is the ONLY time players get to look at the cards, except when they discard a Queen. The first turn can't begin until everyone has looked at their full number of cards.
 
 The dealer picks the top card from the pile and places it face up in an adjoining open pile for the round to begin.
 
@@ -33,7 +33,7 @@ When the player is finished, the next player in clockwise direction takes their 
 
 ### Using a Jack or Queen card
 
-If a player picks a Jack or Queen card from the deck, they may use an advantage:
+If a player discards a Jack or Queen on their turn, whether they just drew it or are replacing it in their hand, they may use an advantage (a card thrown down as a match doesn't count):
 
 - Jack: swap any one card of yours with any one card of another player without looking at the card.
 - Queen: you can look at any ONE card from any player's hand.

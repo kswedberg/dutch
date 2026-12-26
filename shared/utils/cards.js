@@ -86,6 +86,9 @@ export const currentPlayerId = (game) => {
   return game.players[(index + 1) % game.players.length]?.id ?? null;
 };
 
+/** Players who hold up play: they have start-of-round peeks left to use, or a card still turned face up */
+export const playersPeeking = (game) => game.players.filter((p) => p.canFlip > 0 || p.peeking.length);
+
 /** Each player deals once per game, starting with the Dutch Master (players[0]), then clockwise */
 export const nextDealer = (game) => game.players[game.rounds.length % game.players.length];
 

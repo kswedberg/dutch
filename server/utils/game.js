@@ -88,12 +88,24 @@ const finishTurn = (game, player, discardedCard) => {
   }
 };
 
-/** Verify the player is holding a Jack/Queen they drew from the deck */
-const assertHolding = (game, playerId, value) => {
+/** Put a card on the discard pile. A Jack or Queen keeps the turn open until its power is used or skipped */
+const discard = (game, player, card) => {
+  game.discardPile.unshift(card);
+
+  if (['J', 'Q'].includes(card.value)) {
+    // Copy the pile's card: `card` may be inProcess.card, which is being replaced
+    game.inProcess = {playerId: player.id, card: game.discardPile[0].toObject(), discarded: true};
+  } else {
+    finishTurn(game, player, card);
+  }
+};
+
+/** Verify the player has just discarded a Jack/Queen and not yet used or skipped it */
+const assertPower = (game, playerId, value) => {
   const {inProcess} = game;
 
-  if (inProcess?.playerId !== playerId || !inProcess.fromDeck || inProcess.card.value !== value) {
-    return {error: `You must be holding a ${value === 'J' ? 'Jack' : 'Queen'} drawn from the deck`};
+  if (inProcess?.playerId !== playerId || !inProcess.discarded || inProcess.card.value !== value) {
+    return {error: `You must have just discarded a ${value === 'J' ? 'Jack' : 'Queen'}`};
   }
 
   return null;
@@ -117,10 +129,10 @@ const findGame = async(roomId, data, ...required) => {
   return {game};
 };
 
-/** findGame for moves that have to wait until every peeked-at card is face down again */
+/** findGame for moves that have to wait until everyone has used their peeks and every card is face down again */
 const findGameInPlay = async(...args) => {
   const {game, error} = await findGame(...args);
-  const peeker = game?.players.find((p) => p.peeking.length);
+  const [peeker] = game ? playersPeeking(game) : [];
 
   return peeker ? {error: `Play waits until ${peeker.name} finishes peeking`} : {game, error};
 };
@@ -332,7 +344,7 @@ export const gameActions = {
     if (error) {
       return {error};
     }
-    if (game.inProcess?.playerId !== player.id) {
+    if (game.inProcess?.playerId !== player.id || game.inProcess.discarded) {
       return {error: 'You are not holding a card'};
     }
 
@@ -342,8 +354,7 @@ export const gameActions = {
       if (!game.inProcess.fromDeck) {
         return {error: 'A card taken from the discard pile must replace one of your cards'};
       }
-      game.discardPile.unshift(held);
-      finishTurn(game, player, held);
+      discard(game, player, held);
 
       return game.save();
     }
@@ -358,8 +369,7 @@ export const gameActions = {
       const swappedOut = gamePlayer.hand[index];
 
       gamePlayer.hand[index] = held;
-      game.discardPile.unshift(swappedOut);
-      finishTurn(game, player, swappedOut);
+      discard(game, player, swappedOut);
 
       return game.save();
     }
@@ -367,11 +377,11 @@ export const gameActions = {
     return {error: 'Invalid play mode'};
   },
 
-  /** Discard held Jack from deck and blind-swap one own card with one opponent card */
+  /** After discarding a Jack, blind-swap one own card with one opponent card */
   async useJack(roomId, data) {
     const {game, error} = await findGameInPlay(roomId, data, 'player', 'myCard', 'theirPlayerId', 'theirCard');
     const {player, myCard, theirPlayerId, theirCard} = data;
-    const holdError = error ? {error} : assertHolding(game, player.id, 'J');
+    const holdError = error ? {error} : assertPower(game, player.id, 'J');
 
     if (holdError) {
       return holdError;
@@ -387,22 +397,20 @@ export const gameActions = {
       return {error: 'Invalid cards for Jack swap'};
     }
 
-    const held = game.inProcess.card;
     const tmp = mine.player.hand[mine.index];
 
     mine.player.hand[mine.index] = theirs.player.hand[theirs.index];
     theirs.player.hand[theirs.index] = tmp;
-    game.discardPile.unshift(held);
-    finishTurn(game, player, held);
+    finishTurn(game, player, game.inProcess.card);
 
     return game.save();
   },
 
-  /** Discard held Queen from deck and peek at any one card, face up until flipBack */
+  /** After discarding a Queen, peek at any one card, face up until flipBack */
   async useQueen(roomId, data) {
     const {game, error} = await findGameInPlay(roomId, data, 'player', 'theirPlayerId', 'theirCard');
     const {player, theirPlayerId, theirCard} = data;
-    const holdError = error ? {error} : assertHolding(game, player.id, 'Q');
+    const holdError = error ? {error} : assertPower(game, player.id, 'Q');
 
     if (holdError) {
       return holdError;
@@ -414,11 +422,24 @@ export const gameActions = {
       return {error: 'Invalid card for Queen peek'};
     }
 
-    const held = game.inProcess.card;
-
-    game.discardPile.unshift(held);
     game.players.find((p) => p.id === player.id).peeking.push(theirCard.id);
-    finishTurn(game, player, held);
+    finishTurn(game, player, game.inProcess.card);
+
+    return game.save();
+  },
+
+  /** End the turn without using the discarded Jack or Queen */
+  async skipPower(roomId, data) {
+    const {game, error} = await findGameInPlay(roomId, data, 'player');
+
+    if (error) {
+      return {error};
+    }
+    if (game.inProcess?.playerId !== data.player.id || !game.inProcess.discarded) {
+      return {error: 'You have no Jack or Queen to skip'};
+    }
+
+    finishTurn(game, data.player, game.inProcess.card);
 
     return game.save();
   },
